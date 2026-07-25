@@ -2,6 +2,9 @@
 
 A web-based retro gaming suite running NES, SNES, and Sega Genesis/Mega Drive emulators inside your browser. High-performance C/C++ emulator cores are compiled to WebAssembly (Emscripten) and driven by a lightweight vanilla JavaScript frontend.
 
+![WASM Emu Dashboard Interface](docs/emulator.png)
+*Main emulator interface featuring canvas rendering, audio output, save states, and dashboard controls.*
+
 ---
 
 ## 🚀 Features
@@ -9,6 +12,10 @@ A web-based retro gaming suite running NES, SNES, and Sega Genesis/Mega Drive em
 - **WebAssembly Power**: Emulation cores compiled to WASM for native-like performance directly in modern browsers.
 - **Vanilla JavaScript Frontend**: Clean, bundler-less frontend implementation using responsive Bootstrap 5 styling.
 - **IndexedDB ROM Library**: Save and manage your retro game collection locally within your browser.
+
+  ![IndexedDB ROM Library](docs/game-library.png)
+  *Local ROM library interface for uploading, organizing, and launching games.*
+
 - **Save States**: Integrated state saving (up to 10 slots per game) using gzip-compressed WASM memory snapshots stored in IndexedDB.
 - **TAS Piano Roll** (Tool-Assisted Speedrun style tools for NES, SNES, and Genesis):
   - **Live REC** (~60 fps) captures held controller input while the movie advances.
@@ -29,9 +36,18 @@ A web-based retro gaming suite running NES, SNES, and Sega Genesis/Mega Drive em
   - **Code/Data Logger (CDL)** exporter to capture executed game paths (NES support included).
   - Custom gamepad profiling.
 
+  ![Sprite Viewer and CDL Logger](docs/sprite-editor-and-cdl.png)
+  *Graphics debugging with CHR/Sprite Viewer and Code/Data Logger (CDL).*
+
+  ![Gamepad Configuration](docs/gamepad-config.png)
+  *Gamepad configuration modal for mapping hardware controls and buttons.*
+
 ---
 
 ## 🎮 TAS quick reference
+
+![TAS Piano Roll Interface](docs/TAS.png)
+*TAS Piano Roll tool showing frame timeline, checkpoint navigation, and rerecord controls.*
 
 | Action | UI / key | Notes |
 |--------|----------|--------|
@@ -50,6 +66,9 @@ A web-based retro gaming suite running NES, SNES, and Sega Genesis/Mega Drive em
 ---
 
 ## 🕹️ Cheats
+
+![Cheats Manager Widget](docs/cheats.png)
+*Cheats Manager widget displaying active Game Genie codes and memory patches.*
 
 Open **Cheats** from the main menu while a game is running. Codes are stored per system + ROM name and applied through each core’s `_add_cheat` / `_clear_cheats` exports (`js/cheats-engine.js` + `widgets/cheats/`).
 
