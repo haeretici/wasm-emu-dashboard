@@ -87,7 +87,7 @@
                 </div>
                 <div class="panel-section-body">
                     <span class="label-retro mb-2">State Controls</span>
-                    <div class="row g-2 mb-3">
+                    <div class="row g-2 mb-2">
                         <div class="col-6">
                             <button id="btnPause" class="btn btn-retro btn-retro-cyan w-100" onclick="togglePause()">Pause</button>
                         </div>
@@ -100,6 +100,12 @@
                         <div class="col-6">
                             <button id="btnLoad" class="btn btn-retro btn-retro-secondary w-100" onclick="loadState()" disabled>Load State</button>
                         </div>
+                    </div>
+                    <label class="text-xxs text-muted mb-0 d-block" for="saveStateSlotSelect">Slot</label>
+                    <select id="saveStateSlotSelect" class="form-select form-select-retro w-100 mb-2" disabled title="Active save slot. Load uses this slot. Save writes to the next slot when auto-increment is on, or overwrites this slot when it is off."></select>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="settingSaveStateAutoIncrement" checked>
+                        <label class="form-check-label label-retro text-light mb-0" style="cursor: pointer;" for="settingSaveStateAutoIncrement">Auto-increment slot</label>
                     </div>
 
                     <span class="label-retro mb-2">Audio Controls</span>

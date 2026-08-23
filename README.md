@@ -16,7 +16,7 @@ A web-based retro gaming suite running NES, SNES, and Sega Genesis/Mega Drive em
   ![IndexedDB ROM Library](docs/game-library.png)
   *Local ROM library interface for uploading, organizing, and launching games.*
 
-- **Save States**: Integrated state saving (up to 10 slots per game) using gzip-compressed WASM memory snapshots stored in IndexedDB.
+- **Save States**: Integrated state saving (up to 10 slots per game) using gzip-compressed WASM memory snapshots stored in IndexedDB. A slot dropdown picks which state to load or overwrite; auto-increment (on by default, stored in `localStorage`) advances to the next slot on each save.
 - **TAS Piano Roll** (Tool-Assisted Speedrun style tools for NES, SNES, and Genesis):
   - **Live REC** (~60 fps) captures held controller input while the movie advances.
   - **Frame step (F)** for frame-perfect polish; pauses live capture while REC stays armed.
