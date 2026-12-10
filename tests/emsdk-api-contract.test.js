@@ -27,6 +27,10 @@ const GLUE = {
     js: path.join(ROOT, 'js/snes/core.js'),
     factory: 'createSnesModule',
   },
+  psx: {
+    js: path.join(ROOT, 'js/psx/core.js'),
+    factory: 'createPsxModule',
+  },
 };
 
 /** Core standardized surface every platform must export after the rename. */
@@ -49,6 +53,7 @@ const PLATFORM_EXTRA = {
   md: ['get_active_palette_ptr', 'my_malloc', 'my_free'],
   nes: ['get_emulator_instance_ptr', 'my_malloc', 'my_free', 'get_active_palette_ptr'],
   snes: ['get_audio_buffer_ptr', 'get_active_palette_ptr', 'my_malloc', 'my_free'],
+  psx: ['my_malloc', 'my_free', 'get_system_ram_ptr', 'fill_audio_buffer', 'load_disc'],
 };
 
 /** Stale pre-rename symbols that must not remain as primary call sites in JS. */
@@ -75,6 +80,9 @@ const JS_SCAN_GLOBS = [
   'js/md/app.js',
   'js/nes/app.js',
   'js/snes/app.js',
+  'js/psx/app.js',
+  'js/psx/apu.js',
+  'js/psx/ram.js',
   'js/snes/apu.js',
   'js/snes/palette.js',
   'js/savestate.js',
@@ -225,8 +233,8 @@ async function loadLiveModules() {
       failures.push(`${platform}: get_screen_buffer_ptr threw: ${err.message}`);
     }
 
-    // Controller API must be invokable. Skip _run_frame on MD: SDL main-loop
-    // may block or exit when no ROM is loaded.
+    // Controller API must be invokable. Skip idle _run_frame on MD and PSX:
+    // those loops assume a booted machine.
     try {
       module._set_controller_state(0, 0, 0);
       entry.controllerOk = true;
@@ -234,7 +242,8 @@ async function loadLiveModules() {
       failures.push(`${platform}: set_controller_state threw: ${err.message}`);
       entry.controllerOk = false;
     }
-    if (platform !== 'md') {
+    // MD's SDL loop and PSX's retro_run both assume a booted machine.
+    if (platform !== 'md' && platform !== 'psx') {
       try {
         module._run_frame();
         entry.idleStepOk = true;
@@ -243,7 +252,7 @@ async function loadLiveModules() {
         entry.idleStepOk = false;
       }
     } else {
-      entry.idleStepOk = 'skipped-md-no-rom';
+      entry.idleStepOk = 'skipped-no-rom';
     }
 
     live[platform] = entry;

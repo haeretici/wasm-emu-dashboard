@@ -1,6 +1,6 @@
 # WASM Emu Dashboard
 
-A web-based retro gaming suite running NES, SNES, and Sega Genesis/Mega Drive emulators inside your browser. High-performance C/C++ emulator cores are compiled to WebAssembly (Emscripten) and driven by a lightweight vanilla JavaScript frontend.
+A web-based retro gaming suite running NES, SNES, Sega Genesis/Mega Drive, and PlayStation emulators inside your browser. High-performance C/C++ emulator cores are compiled to WebAssembly (Emscripten) and driven by a lightweight vanilla JavaScript frontend.
 
 ![WASM Emu Dashboard Interface](docs/emulator.png)
 *Main emulator interface featuring canvas rendering, audio output, save states, and dashboard controls.*
@@ -18,29 +18,32 @@ A web-based retro gaming suite running NES, SNES, and Sega Genesis/Mega Drive em
 
 - **Save States**: Integrated state saving (up to 10 slots per game) using gzip-compressed WASM memory snapshots stored in IndexedDB. A slot dropdown picks which state to load or overwrite; auto-increment (on by default, stored in `localStorage`) advances to the next slot on each save.
 - **TAS Piano Roll** (Tool-Assisted Speedrun style tools for NES, SNES, and Genesis):
+  - **Enable TAS** is off until checked. TAS hotkeys do nothing until then, so a stray key does not step the core or take savestates.
   - **Live REC** (~60 fps) captures held controller input while the movie advances.
-  - **Frame step (F)** for frame-perfect polish; pauses live capture while REC stays armed.
+  - **Frame step** for frame-perfect polish; pauses live capture while REC stays armed. Default key is `F`.
   - **Play / Play from start** replays the input log with TAS-driven single-frame steps (emulator free-run stays off).
-  - **Timeline scrub** and **checkpoint navigation** (`« CP` / `» CP`, hotkeys `[` `]` or `,` `.`) land on green-zone savestates (~every 60 frames).
-  - **Rerecord workflow**: scrub or step back while REC is on → transport stays **paused** so you can aim; later checkpoints remain until you **commit overwrite** (Space / live resume / frame-step). Then the future branch is truncated.
+  - **Timeline scrub** and **checkpoint navigation** (`« CP` / `» CP`) land on green-zone savestates (~every 60 frames).
+  - **Rerecord workflow**: scrub or step back while REC is on → transport stays **paused** so you can aim; later checkpoints remain until you **commit overwrite** (Play, live resume, or frame-step). Then the future branch is truncated.
   - **Clear** wipes the piano roll and all TAS checkpoints and re-pins the live core as frame 0.
   - **Import / Export** movie JSON (system id, ROM name, frame list).
-- **Cheats Manager** (Game Genie + hex patches for NES, SNES, and Genesis):
-  - Popup widget stores per-game codes in IndexedDB and applies them to the running WASM core.
-  - **Game Genie** codes are decoded automatically per system (NES 6/8-letter, SNES/MD 8-character).
-  - **Hex patches** via `ADDR:VAL` or `ADDR:VAL:COMPARE` (compare used on NES).
+- **Emulation speed** (Configuration column): a DuckStation-style percent list. Normal speed defaults to **100% (Normal Speed)** and changes the frame clock immediately. **Fast forward** defaults to **300%** and **turbo** to **450%**. Hold their hotkeys to apply them. Turbo wins if both are held.
+- **Global Hotkeys** (Configuration column): one window for pause, reset, save state, load state, fast forward, turbo, and the TAS transport keys. TAS defaults are Space, Home, R, F, `[`, and `]`. The emulator actions start unbound. Assigning a key that another global action already uses, or that any system's controller profile uses, asks first. Confirming clears the other global action. Controller bindings stay.
+- **Cheats Manager** (per console):
+  - Popup widget stores per-game codes in IndexedDB. The code field is a text area, one code per line.
+  - **NES / SNES / Genesis:** Game Genie, or hex `ADDR:VAL` (`ADDR:VAL:COMPARE` on NES).
+  - **PlayStation:** GameShark lines such as `8011A692 0167` and `9011AEEC 0098967F`. Applied to main RAM each frame.
   - Enabled cheats are **re-applied automatically** when the same ROM is loaded again.
   - See [Cheats](#-cheats) for formats and Pro Action Replay notes.
 - **Advanced Emulation Tools**:
-  - Live **CHR/Sprite Viewer** and Palette inspector widgets for debugging graphics.
-  - **Code/Data Logger (CDL)** exporter to capture executed game paths (NES support included).
+  - **Sprite Editor** panel (NES, SNES, Genesis) opens the CHR ROM and CHR State windows. PlayStation does not show this panel.
+  - **Debugger / CDL** panel on the same three systems. Code/Data Logger export captures executed game paths.
   - Custom gamepad profiling.
 
   ![Sprite Viewer and CDL Logger](docs/sprite-editor-and-cdl.png)
   *Graphics debugging with CHR/Sprite Viewer and Code/Data Logger (CDL).*
 
   ![Gamepad Configuration](docs/gamepad-config.png)
-  *Gamepad configuration modal for mapping hardware controls and buttons.*
+  *Gamepad configuration. Each console draws its own pad, with buttons in their hardware positions.*
 
 ---
 
@@ -49,19 +52,22 @@ A web-based retro gaming suite running NES, SNES, and Sega Genesis/Mega Drive em
 ![TAS Piano Roll Interface](docs/TAS.png)
 *TAS Piano Roll tool showing frame timeline, checkpoint navigation, and rerecord controls.*
 
-| Action | UI / key | Notes |
-|--------|----------|--------|
-| Toggle live record | **REC** / `R` | Pins state at the cursor; starts ~60 fps capture |
-| Pause / resume transport | **Play** / `Space` | With REC on: pauses or resumes **overwrite** from the cursor |
-| Frame advance | **Step** / `F` | One frame; if REC is on, overwrites that frame |
-| Play movie | **Play** (REC off) | Replays the log from the current frame |
-| Play from start | **▶0** / Home or Ctrl+Space | Seeks to movie frame 0, then plays |
-| Previous checkpoint | **« CP** / `[` or `,` | Stays paused; does not discard later CPs |
-| Next checkpoint | **» CP** / `]` or `.` | Jumps to the next cached green zone |
-| Clear roll + CPs | **Clear** (title bar) | Confirms first; re-pins current emulator state as frame 0 |
-| Import / Export | **Import** / **Export** | JSON movie file |
+| Action | UI | Default key |
+|--------|----|-------------|
+| Arm the controller | **Enable TAS** | Off by default. Transport and TAS hotkeys stay inert until checked. |
+| Toggle live record | **REC** | `R` |
+| Pause / resume transport | **Play** | `Space`. With REC on: pauses or resumes overwrite from the cursor. |
+| Frame advance | **Step** | `F`. One frame; if REC is on, overwrites that frame. |
+| Play movie | **Play** (REC off) | Replays the log from the current frame. |
+| Play from start | **Start** | `Home`. Seeks to movie frame 0, then plays. |
+| Previous checkpoint | **« CP** | `[`. Stays paused; does not discard later checkpoints. |
+| Next checkpoint | **» CP** | `]`. Jumps to the next cached green zone. |
+| Clear roll + CPs | **Clear** | Confirms first; re-pins current emulator state as frame 0. |
+| Import / Export | **Import** / **Export** | JSON movie file. |
 
-**Rerecord tip:** record a segment → `« CP` (or scrub) to an earlier green zone → aim while paused → `Space` (or `F`) to overwrite from that point. Until you resume write, `» CP` still walks the old path.
+Change the keys from **Global Hotkeys** in the Configuration column. One key per action.
+
+**Rerecord tip:** record a segment → `« CP` (or scrub) to an earlier green zone → aim while paused → Play (or Step) to overwrite from that point. Until you resume write, `» CP` still walks the old path.
 
 ---
 
@@ -70,15 +76,18 @@ A web-based retro gaming suite running NES, SNES, and Sega Genesis/Mega Drive em
 ![Cheats Manager Widget](docs/cheats.png)
 *Cheats Manager widget displaying active Game Genie codes and memory patches.*
 
-Open **Cheats** from the main menu while a game is running. Codes are stored per system + ROM name and applied through each core’s `_add_cheat` / `_clear_cheats` exports (`js/cheats-engine.js` + `widgets/cheats/`).
+Open **Cheats** from the main menu while a game is running. Codes are stored per system + ROM name (`js/cheats-engine.js` + `widgets/cheats/`). NES, SNES, and Genesis go through each core’s `_add_cheat` / `_clear_cheats` exports. PlayStation is written from JavaScript into the live 2MB RAM mirror.
+
+The code box is a text area. Blank lines are ignored. A cheat is saved only when every line is valid for the console that is open.
 
 ### Supported formats
 
 | Input | Systems | Notes |
 |-------|---------|--------|
-| **Game Genie** (letters, optional hyphens) | NES, SNES, MD | Decoded by `systemId` |
-| **Hex** `ADDR:VAL` | All | e.g. `00A4:FF` |
+| **Game Genie** (letters, optional hyphens) | NES, SNES, MD | Decoded by `systemId`. One code per line. |
+| **Hex** `ADDR:VAL` | NES, SNES, MD | e.g. `00A4:FF`. One patch per line. |
 | **Hex** `ADDR:VAL:COMPARE` | NES (compare) | Only replace when the original byte matches |
+| **GameShark** `XXXXXXXX YYYY` or `XXXXXXXX YYYYYYYY` | PlayStation | One instruction per line. See below. |
 
 **Game Genie examples**
 
@@ -90,13 +99,32 @@ Open **Cheats** from the main menu while a game is running. Codes are stored per
 
 Hyphens are ignored (`REVT-AA8W` ≡ `REVTAA8W`).
 
+### PlayStation GameShark
+
+The first byte is the type. The other three address bytes are the offset from `0x80000000` (so `8011A692` is main RAM `0x11A692`). Writes are little-endian.
+
+| Example | Type | Effect |
+|---------|------|--------|
+| `8011A692 0167` | `80` | 16-bit constant write |
+| `3011A692 00FF` | `30` | 8-bit constant write |
+| `9011AEEC 0098967F` | `90` | 32-bit constant write |
+| `D011A692 0001` then a write | `D0` | Run the next line only when the 16-bit value matches |
+| `C011A692 0001` … `00000000 FFFF` | `C0` | Run the following lines only while the 16-bit value matches |
+
+Also accepted: bit set/clear (`31` `32` `81` `82` `91` `92`), increment/decrement (`10` `11` `20` `21` `60` `61`), the other compare lines (`D1`–`D3`, `E0`–`E3`, `A0`–`A3`), master codes (`C3`–`C6`, `A4`), and a two-line `50` slide into an `30`, `80`, or `90` write.
+
+Scratchpad codes, button jokers, copy/find-replace, and DuckStation block writes (`A9` / `AA` / `AB`) are rejected so they are not stored as if they worked. A multi-line cheat is rejected if any line is rejected.
+
+Enabled codes are poked again each painted frame at 100% speed, and once per emulated frame at any other speed.
+
 ### How codes are applied
 
 | System | Core behavior |
 |--------|----------------|
-| **NES** | Intercept CPU reads at the decoded address (classic Game Genie style, including 8-letter compare). |
-| **SNES** | Write through Snes9x’s cheat list (`S9xAddCheat` / `S9xDeleteCheats`). |
-| **MD** | Patch 16-bit words in cartridge ROM (Game Genie word patches). |
+| **NES** | Intercept CPU reads at the decoded address (classic Game Genie style, including 8-letter compare). Each line is one patch. |
+| **SNES** | Write through Snes9x’s cheat list (`S9xAddCheat` / `S9xDeleteCheats`). Each line is one patch. |
+| **MD** | Patch 16-bit words in cartridge ROM (Game Genie word patches). Each line is one patch. |
+| **PlayStation** | No core cheat export. `PsxRam.writeU8` / `writeU16` / `writeU32` on the 2MB mirror. |
 
 ### Pro Action Replay
 
@@ -126,8 +154,9 @@ To use PAR-style RAM/ROM patches today, enter them as hex:
 | **NES** | `index.html?system=nes` | `nes` | Custom / Nestopia-family WASM core |
 | **SNES** | `index.html?system=snes` | `snes` | Snes9x (WASM) |
 | **Genesis / Mega Drive** | `index.html?system=md` | `md` | Genesis Plus GX (WASM) |
+| **PlayStation** | `index.html?system=psx` | `psx` | PCSX ReARMed (WASM) + OpenBIOS |
 
-All three systems share the same dashboard shell (library, save states, TAS piano roll, debug widgets where applicable).
+NES, SNES, and Genesis share the dashboard shell (library, save states, TAS piano roll, Debugger / CDL, and Sprite Editor). Those three panels stay hidden on PlayStation. PlayStation uses the same shell for library, input, save states, and live main-RAM reads. See [docs/psx.md](docs/psx.md).
 
 ---
 
@@ -144,6 +173,9 @@ Compile the source code of the emulators into WebAssembly binary files:
 ```bash
 # Compile all cores
 ./bin/compile.sh
+
+# PlayStation only (PCSX ReARMed + bundled OpenBIOS)
+./bin/compile.sh psx
 ```
 
 ### 3. Run Dev Server

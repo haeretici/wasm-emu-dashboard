@@ -1,0 +1,11 @@
+pcsx_rearmed
+  repo https://github.com/libretro/pcsx_rearmed
+  commit 739260736b4d6ab22921ffd2391762476199c434
+
+OpenBIOS
+  image openbios.bin
+  size 524288
+  sha256 aee796cf7cccb816d7fa572b2f521403c447e9cda481eca0b9f394c8490a0831
+  taken from PCSX-Redux-HEAD-x86_64.AppImage (linux build dated 2026-12-09)
+  via https://distrib.app/pub/org/pcsx-redux/project/dev-linux-x64/latest
+  license LICENSE.MIT (nugget, MIT, Copyright (c) 2019 PCSX-Redux authors)

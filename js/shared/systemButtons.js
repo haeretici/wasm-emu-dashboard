@@ -126,6 +126,49 @@ window.SystemButtonMaps = {
         ],
     },
 
+    psx: {
+        maxPorts: 2,
+        buttons: [
+            { id: 'CROSS',    mask: 1 << 0,  label: 'Cross' },
+            { id: 'SQUARE',   mask: 1 << 1,  label: 'Square' },
+            { id: 'SELECT',   mask: 1 << 2,  label: 'Select' },
+            { id: 'START',    mask: 1 << 3,  label: 'Start' },
+            { id: 'UP',       mask: 1 << 4,  label: 'Up' },
+            { id: 'DOWN',     mask: 1 << 5,  label: 'Down' },
+            { id: 'LEFT',     mask: 1 << 6,  label: 'Left' },
+            { id: 'RIGHT',    mask: 1 << 7,  label: 'Right' },
+            { id: 'CIRCLE',   mask: 1 << 8,  label: 'Circle' },
+            { id: 'TRIANGLE', mask: 1 << 9,  label: 'Triangle' },
+            { id: 'L1',       mask: 1 << 10, label: 'L1' },
+            { id: 'R1',       mask: 1 << 11, label: 'R1' },
+            { id: 'L2',       mask: 1 << 12, label: 'L2' },
+            { id: 'R2',       mask: 1 << 13, label: 'R2' },
+        ],
+        defaultProfiles: [
+            {
+                name: 'Keyboard Player 1',
+                port: 1,
+                deviceType: 'keyboard',
+                bindings: {
+                    UP:       { type: 'keyboard', code: 'KeyW' },
+                    DOWN:     { type: 'keyboard', code: 'KeyS' },
+                    LEFT:     { type: 'keyboard', code: 'KeyA' },
+                    RIGHT:    { type: 'keyboard', code: 'KeyD' },
+                    CROSS:    { type: 'keyboard', code: 'KeyK' },
+                    CIRCLE:   { type: 'keyboard', code: 'KeyL' },
+                    SQUARE:   { type: 'keyboard', code: 'KeyJ' },
+                    TRIANGLE: { type: 'keyboard', code: 'KeyI' },
+                    L1:       { type: 'keyboard', code: 'KeyQ' },
+                    R1:       { type: 'keyboard', code: 'KeyE' },
+                    L2:       { type: 'keyboard', code: 'Digit1' },
+                    R2:       { type: 'keyboard', code: 'Digit3' },
+                    START:    { type: 'keyboard', code: 'Enter' },
+                    SELECT:   { type: 'keyboard', code: 'ShiftLeft' },
+                },
+            },
+        ],
+    },
+
     sms: {
         maxPorts: 2,
         buttons: [

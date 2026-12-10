@@ -94,6 +94,29 @@ window.EmuHardwareMap = {
             vramSize: 65536 // 64KB words (128KB total)
         }
     },
+    // Sony PlayStation. .bin stays on Mega Drive for auto-detect. The PSX
+    // page and the PSX library keep a dropped .bin (resolveRomSystem).
+    'psx': {
+        name: 'PlayStation',
+        extensions: ['.cue', '.chd', '.pbp', '.img', '.iso', '.exe', '.ccd', '.mds', '.m3u'],
+        palette: {
+            totalColors: 256,
+            subPalettes: 16,
+            colorsPerSubPalette: 16,
+            colorFormat: 'BGR555',
+            layout: [
+                { name: 'VRAM CLUT', prefix: 'CLUT', count: 16 }
+            ]
+        },
+        spriteViewer: {
+            bppModes: [4, 8, 16],
+            defaultTileWidth: 16,
+            defaultTileHeight: 16,
+            defaultTilesPerRow: 16,
+            defaultVisibleRows: 16,
+            vramSize: 1048576
+        }
+    },
     // Game Boy / Game Boy Color
     'gb': {
         name: 'Game Boy',

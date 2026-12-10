@@ -147,13 +147,13 @@ function escapeHtml(str) {
 function formatKeyCode(code) {
     if (!code) return '';
     const special = {
-        ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
+        ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right',
         Enter: 'Enter', Escape: 'Esc', Space: 'Space', Tab: 'Tab',
         Backspace: 'Backspace', Delete: 'Delete',
         ShiftLeft: 'L-Shift', ShiftRight: 'R-Shift',
         ControlLeft: 'L-Ctrl', ControlRight: 'R-Ctrl',
         AltLeft: 'L-Alt', AltRight: 'R-Alt',
-        NumpadEnter: 'Num Enter', Numpad0: 'Num 0', Numpad1: 'Num 1',
+        NumpadEnter: 'NumEnt', Numpad0: 'Num 0', Numpad1: 'Num 1',
         Numpad2: 'Num 2', Numpad3: 'Num 3', Numpad4: 'Num 4',
         Numpad5: 'Num 5', Numpad6: 'Num 6', Numpad7: 'Num 7',
         Numpad8: 'Num 8', Numpad9: 'Num 9',
@@ -167,6 +167,210 @@ function formatKeyCode(code) {
 function bindingToStorage(binding) {
     if (!binding) return null;
     return { ...binding };
+}
+
+// Positions follow the retail pad, not the order of SystemButtonMaps.buttons.
+// PSX L2/R2 sit above L1/R1 because the rear triggers are the far edge of the pad.
+const CONTROLLER_SHAPES = {
+    nes: {
+        shell: 'pad-nes',
+        parts: [
+            { type: 'dpad' },
+            { type: 'row', buttons: ['SELECT', 'START'], className: 'pad-menu' },
+            { type: 'row', buttons: ['B', 'A'], className: 'pad-row' },
+        ],
+    },
+    snes: {
+        shell: 'pad-snes',
+        shoulders: ['L', 'R'],
+        parts: [
+            { type: 'dpad' },
+            { type: 'row', buttons: ['SELECT', 'START'], className: 'pad-menu' },
+            { type: 'diamond', north: 'X', west: 'Y', east: 'A', south: 'B' },
+        ],
+    },
+    md: {
+        shell: 'pad-md',
+        body: 'pad-body-two',
+        parts: [
+            { type: 'dpad' },
+            {
+                type: 'rows',
+                className: 'pad-stack',
+                rows: [
+                    { buttons: ['MODE', 'START'], className: 'pad-row pad-menu' },
+                    { buttons: ['X', 'Y', 'Z'], className: 'pad-row' },
+                    { buttons: ['A', 'B', 'C'], className: 'pad-row' },
+                ],
+            },
+        ],
+    },
+    psx: {
+        shell: 'pad-psx',
+        shoulderCols: [['L2', 'L1'], ['R2', 'R1']],
+        parts: [
+            { type: 'dpad' },
+            { type: 'row', buttons: ['SELECT', 'START'], className: 'pad-menu' },
+            { type: 'diamond', north: 'TRIANGLE', west: 'SQUARE', east: 'CIRCLE', south: 'CROSS' },
+        ],
+    },
+    sms: {
+        shell: 'pad-sms',
+        body: 'pad-body-two',
+        parts: [
+            { type: 'dpad' },
+            { type: 'row', buttons: ['1', '2'], className: 'pad-row' },
+        ],
+    },
+    gb: {
+        shell: 'pad-gb',
+        body: 'pad-body-two',
+        parts: [
+            { type: 'dpad' },
+            { type: 'row', buttons: ['B', 'A'], className: 'pad-row' },
+        ],
+        footer: ['SELECT', 'START'],
+    },
+};
+
+const PSX_FACE = {
+    CROSS: ['✕', 'Cross'],
+    CIRCLE: ['○', 'Circle'],
+    SQUARE: ['□', 'Square'],
+    TRIANGLE: ['△', 'Triangle'],
+};
+
+function findButton(map, id) {
+    if (!map || !id) return null;
+    for (let i = 0; i < map.buttons.length; i++) {
+        if (map.buttons[i].id === id) return map.buttons[i];
+    }
+    return null;
+}
+
+function faceCaption(systemId, btn) {
+    if (btn.id === 'UP') return { glyph: '↑', word: '' };
+    if (btn.id === 'DOWN') return { glyph: '↓', word: '' };
+    if (btn.id === 'LEFT') return { glyph: '←', word: '' };
+    if (btn.id === 'RIGHT') return { glyph: '→', word: '' };
+    if (systemId === 'psx' && PSX_FACE[btn.id]) {
+        return { glyph: PSX_FACE[btn.id][0], word: PSX_FACE[btn.id][1] };
+    }
+    if (systemId === 'sms') return { glyph: btn.id, word: '' };
+    return { glyph: btn.label, word: '' };
+}
+
+function renderPadKey(systemId, profile, map, buttonId) {
+    const btn = findButton(map, buttonId);
+    if (!btn) return '<div class="pad-key pad-key-empty"></div>';
+    const binding = profile.bindings?.[btn.id] || null;
+    const display = escapeHtml(formatBinding(binding));
+    const caption = faceCaption(systemId, btn);
+    const word = caption.word
+        ? `<span class="pad-key-word">${escapeHtml(caption.word)}</span>`
+        : '';
+    return `
+        <div class="pad-key" data-button="${escapeHtml(btn.id)}">
+            <span class="pad-key-name" title="${escapeHtml(btn.label)}">
+                <span class="pad-key-glyph">${escapeHtml(caption.glyph)}</span>
+                ${word}
+            </span>
+            <span class="pad-key-bind">
+                <input type="text"
+                       class="form-control form-control-sm binding-input font-monospace"
+                       readonly
+                       value="${display}"
+                       data-profile="${escapeHtml(profile.id)}"
+                       data-button="${escapeHtml(btn.id)}"
+                       placeholder="Bind"
+                       title="${escapeHtml(btn.label)}: click, then press a key or gamepad button">
+                <button type="button" class="pad-clear" title="Clear ${escapeHtml(btn.label)}">×</button>
+            </span>
+        </div>`;
+}
+
+function renderShapePart(systemId, profile, map, part) {
+    const key = (id) => renderPadKey(systemId, profile, map, id);
+    if (part.type === 'dpad') {
+        return `
+            <div class="pad-dpad" aria-label="D-pad">
+                <div class="pad-dpad-up">${key('UP')}</div>
+                <div class="pad-dpad-left">${key('LEFT')}</div>
+                <div class="pad-dpad-center"><span class="pad-nub-slot"><span class="pad-nub"></span></span></div>
+                <div class="pad-dpad-right">${key('RIGHT')}</div>
+                <div class="pad-dpad-down">${key('DOWN')}</div>
+            </div>`;
+    }
+    if (part.type === 'diamond') {
+        return `
+            <div class="pad-diamond" aria-label="Face buttons">
+                <div class="face-n">${key(part.north)}</div>
+                <div class="face-w">${key(part.west)}</div>
+                <div class="face-c"><span class="pad-nub-slot"><span class="pad-nub"></span></span></div>
+                <div class="face-e">${key(part.east)}</div>
+                <div class="face-s">${key(part.south)}</div>
+            </div>`;
+    }
+    if (part.type === 'row') {
+        return `<div class="${part.className}">${part.buttons.map(key).join('')}</div>`;
+    }
+    if (part.type === 'rows') {
+        const rows = part.rows.map((row) =>
+            `<div class="${row.className}">${row.buttons.map(key).join('')}</div>`
+        ).join('');
+        return `<div class="${part.className}">${rows}</div>`;
+    }
+    return '';
+}
+
+function renderShoulders(systemId, profile, map, shape) {
+    const key = (id) => renderPadKey(systemId, profile, map, id);
+    if (shape.shoulders) {
+        return `<div class="pad-shoulders">${shape.shoulders.map(key).join('')}</div>`;
+    }
+    if (shape.shoulderCols) {
+        const cols = shape.shoulderCols.map((col, index) => {
+            const end = index === shape.shoulderCols.length - 1 ? ' pad-shoulder-col-end' : '';
+            return `<div class="pad-shoulder-col${end}">${col.map(key).join('')}</div>`;
+        }).join('');
+        return `<div class="pad-shoulders">${cols}</div>`;
+    }
+    return '';
+}
+
+function collectShapeIds(shape) {
+    const ids = [];
+    const add = (id) => { if (id) ids.push(id); };
+    (shape.shoulders || []).forEach(add);
+    (shape.shoulderCols || []).forEach((col) => col.forEach(add));
+    (shape.footer || []).forEach(add);
+    (shape.parts || []).forEach((part) => {
+        if (part.type === 'dpad') ['UP', 'DOWN', 'LEFT', 'RIGHT'].forEach(add);
+        (part.buttons || []).forEach(add);
+        (part.rows || []).forEach((row) => row.buttons.forEach(add));
+        if (part.type === 'diamond') {
+            add(part.north);
+            add(part.west);
+            add(part.east);
+            add(part.south);
+        }
+    });
+    return ids;
+}
+
+function renderController(systemId, profile, map, shape) {
+    const body = shape.parts
+        .map((part) => renderShapePart(systemId, profile, map, part))
+        .join('');
+    const footer = shape.footer
+        ? `<div class="pad-footer pad-menu">${shape.footer.map((id) => renderPadKey(systemId, profile, map, id)).join('')}</div>`
+        : '';
+    return `
+        <div class="pad ${shape.shell}">
+            ${renderShoulders(systemId, profile, map, shape)}
+            <div class="pad-body ${shape.body || ''}">${body}</div>
+            ${footer}
+        </div>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -380,7 +584,57 @@ const GamepadConfig = {
         });
     },
 
+    renderBindingTable(profile, buttons) {
+        const rows = buttons.map((btn) => {
+            const binding = profile.bindings?.[btn.id] || null;
+            const display = escapeHtml(formatBinding(binding));
+            return `
+                <tr>
+                    <td class="text-nowrap fw-semibold">${escapeHtml(btn.label)}</td>
+                    <td>
+                        <input type="text"
+                               class="form-control form-control-sm binding-input font-monospace"
+                               readonly
+                               value="${display}"
+                               data-profile="${escapeHtml(profile.id)}"
+                               data-button="${escapeHtml(btn.id)}"
+                               placeholder="Click to bind…"
+                               title="Click then press a keyboard key or gamepad button">
+                    </td>
+                    <td class="text-end">
+                        <button type="button"
+                                class="btn btn-xs btn-outline-danger py-0 px-1 pad-clear"
+                                title="Clear binding">×</button>
+                    </td>
+                </tr>`;
+        }).join('');
+        return `
+            <div class="table-responsive mt-3">
+                <table class="table table-sm table-dark table-borderless mb-0 align-middle">
+                    <thead>
+                        <tr class="text-secondary small">
+                            <th style="width: 100px;">Button</th>
+                            <th>Binding</th>
+                            <th style="width: 40px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            </div>`;
+    },
+
+    renderBindings(profile, map) {
+        const shape = CONTROLLER_SHAPES[this.systemId];
+        if (!shape) return this.renderBindingTable(profile, map.buttons);
+        const used = new Set(collectShapeIds(shape));
+        const extra = map.buttons.filter((btn) => !used.has(btn.id));
+        const pad = renderController(this.systemId, profile, map, shape);
+        const rest = extra.length ? this.renderBindingTable(profile, extra) : '';
+        return pad + rest;
+    },
+
     render() {
+        BindingCapture.stop();
         const container = document.getElementById('profilesContainer');
         const map = this.getSystemMap();
         if (!map) {
@@ -402,31 +656,6 @@ const GamepadConfig = {
             .join('');
 
         container.innerHTML = this.profiles.map((profile) => {
-            const bindingRows = map.buttons.map((btn) => {
-                const binding = profile.bindings?.[btn.id] || null;
-                const display = escapeHtml(formatBinding(binding));
-                return `
-                    <tr>
-                        <td class="text-nowrap fw-semibold">${btn.label}</td>
-                        <td>
-                            <input type="text"
-                                   class="form-control form-control-sm binding-input font-monospace"
-                                   readonly
-                                   value="${display}"
-                                   data-profile="${profile.id}"
-                                   data-button="${btn.id}"
-                                   placeholder="Click to bind…"
-                                   title="Click then press a keyboard key or gamepad button">
-                        </td>
-                        <td class="text-end">
-                            <button type="button"
-                                    class="btn btn-xs btn-outline-danger py-0 px-1"
-                                    onclick="GamepadConfig.clearBinding('${profile.id}', '${btn.id}')"
-                                    title="Clear binding">×</button>
-                        </td>
-                    </tr>`;
-            }).join('');
-
             const gamepadSection = profile.deviceType === 'gamepad' ? `
                 <div class="col-12 col-md-4">
                     <label class="form-label small text-secondary mb-1">Gamepad Device</label>
@@ -473,18 +702,7 @@ const GamepadConfig = {
                             </div>
                             ${gamepadSection}
                         </div>
-                        <div class="table-responsive">
-                            <table class="table table-sm table-dark table-borderless mb-0 align-middle">
-                                <thead>
-                                    <tr class="text-secondary small">
-                                        <th style="width: 100px;">Button</th>
-                                        <th>Binding</th>
-                                        <th style="width: 40px;"></th>
-                                    </tr>
-                                </thead>
-                                <tbody>${bindingRows}</tbody>
-                            </table>
-                        </div>
+                        ${this.renderBindings(profile, map)}
                     </div>
                 </div>`;
         }).join('');
@@ -501,6 +719,24 @@ const GamepadConfig = {
                     },
                     () => { /* cancelled */ }
                 );
+            });
+        });
+
+        container.querySelectorAll('.pad-key').forEach((key) => {
+            key.addEventListener('click', (event) => {
+                if (event.target.closest('.pad-clear')) return;
+                const input = key.querySelector('.binding-input');
+                if (!input || event.target === input) return;
+                input.click();
+            });
+        });
+
+        container.querySelectorAll('.pad-clear').forEach((button) => {
+            button.addEventListener('click', (event) => {
+                event.stopPropagation();
+                const input = button.closest('.pad-key, tr')?.querySelector('.binding-input');
+                if (!input) return;
+                this.clearBinding(input.dataset.profile, input.dataset.button);
             });
         });
     },

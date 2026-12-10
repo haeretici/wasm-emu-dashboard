@@ -5,4 +5,9 @@ src/md/sdl/genesis.wasm.map
 /nbproject/
 output/
 AGENTS.md
+src/psx/pcsx_rearmed/obj/
+src/psx/pcsx_rearmed/*.bc
+src/psx/pcsx_rearmed/*.a
+src/psx/pcsx_rearmed/include/revision.h
+build/
 tmp/

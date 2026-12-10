@@ -11,7 +11,7 @@ function getPageSystemId() {
         return window.PageSystemConfig.systemId;
     }
     const fromQuery = new URLSearchParams(location.search).get('system');
-    if (fromQuery && /^(nes|snes|md)$/i.test(fromQuery)) {
+    if (fromQuery && /^(nes|snes|md|psx)$/i.test(fromQuery)) {
         return fromQuery.toLowerCase();
     }
     const match = document.body.id?.match(/^([a-z0-9]+)-container$/i);

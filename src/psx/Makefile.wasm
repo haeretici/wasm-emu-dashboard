@@ -1,0 +1,47 @@
+# PCSX ReARMed interpreter + software GPU, linked with the browser host.
+ROOT := $(abspath ../..)
+CORE := pcsx_rearmed
+# Upstream names the static archive *.bc. emcc compiles *.bc as bitcode, so
+# the link step uses a .a copy of the same ar archive.
+ARCHIVE := $(CORE)/pcsx_rearmed_libretro_emscripten.bc
+LIB := $(CORE)/pcsx_rearmed_libretro_emscripten.a
+TARGET := $(ROOT)/js/psx/core.js
+
+.PHONY: all clean
+
+all: $(TARGET)
+
+$(ARCHIVE):
+	$(MAKE) -C $(CORE) -f Makefile.libretro platform=emscripten -j8 \
+		CC="emcc" CXX="em++" AR="emar" RANLIB="emranlib"
+
+$(LIB): $(ARCHIVE)
+	cp -f $(ARCHIVE) $(LIB)
+
+$(TARGET): frontend/main.c bios/openbios.bin $(LIB)
+	mkdir -p $(dir $(TARGET))
+	emcc frontend/main.c $(LIB) -o $(TARGET) \
+		-I$(CORE)/libpcsxcore \
+		-I$(CORE)/include \
+		-I$(CORE)/deps/libretro-common/include \
+		-O2 \
+		-msimd128 \
+		-sUSE_ZLIB=1 \
+		-sWASM=1 \
+		-sMODULARIZE=1 \
+		-sEXPORT_NAME="createPsxModule" \
+		-sFORCE_FILESYSTEM=1 \
+		-sEXIT_RUNTIME=0 \
+		-sALLOW_MEMORY_GROWTH=1 \
+		-sINITIAL_MEMORY=134217728 \
+		-sMAXIMUM_MEMORY=2147483648 \
+		-sSTACK_SIZE=2097152 \
+		-sEXPORTED_RUNTIME_METHODS="['ccall','cwrap','FS','HEAPU8','HEAPF32']" \
+		--preload-file bios/openbios.bin@/bios/openbios.bin \
+		--no-entry \
+		-lm
+
+clean:
+	$(MAKE) -C $(CORE) -f Makefile.libretro platform=emscripten clean \
+		CC="emcc" CXX="em++" AR="emar" || true
+	rm -f $(TARGET) $(TARGET:.js=.wasm) $(TARGET:.js=.data)

@@ -182,6 +182,12 @@ const InputManager = {
                 }
                 break;
 
+            case 'psx':
+                if (gameModule._set_controller_state) {
+                    gameModule._set_controller_state(player, btn.mask, pressed);
+                }
+                break;
+
             case 'snes':
                 if (typeof btn.bit === 'number') {
                     const bits = this.snesKeyboardBitsByPort[port] || 0;
@@ -346,7 +352,14 @@ window.InputManager = InputManager;
 async function updateInputProfile(filename) {
     if (!filename || !window.EmuHardwareMap) return;
 
-    const detected = detectSystemFromRom(filename, window.EmuHardwareMap);
+    // The page is one core. Filename detection treats .bin as Mega Drive,
+    // and that pad map is a different bit layout: C is 0x20, which the
+    // PlayStation core reads as D-pad Down (libretro id 5). A Numpad3
+    // binding saved as Circle would then walk the character.
+    const pageSystemId = typeof getPageSystemId === 'function' ? getPageSystemId() : null;
+    const detected = (pageSystemId && window.EmuHardwareMap[pageSystemId])
+        ? { systemId: pageSystemId, config: window.EmuHardwareMap[pageSystemId] }
+        : detectSystemFromRom(filename, window.EmuHardwareMap);
     InputManager.systemId = detected.systemId;
 
     if (!window.GlobalConfiguration) {

@@ -11,6 +11,8 @@
             canvasWidth: 256,
             canvasHeight: 240,
             romAccept: '.nes',
+            // TAS piano roll, CDL export, and CHR viewer are implemented for this core.
+            features: { tas: true, debugger: true, spriteEditor: true },
             scripts: [
                 'js/nes/core.js',
                 'js/nes/apu.js',
@@ -24,6 +26,7 @@
             canvasWidth: 256,
             canvasHeight: 224,
             romAccept: '.sfc,.smc',
+            features: { tas: true, debugger: true, spriteEditor: true },
             scripts: [
                 'js/snes/core.js',
                 'js/snes/apu.js',
@@ -37,9 +40,27 @@
             canvasWidth: 256,
             canvasHeight: 224,
             romAccept: '.md,.bin,.gen,.smd',
+            features: { tas: true, debugger: true, spriteEditor: true },
             scripts: [
                 'js/md/genesis.js',
                 'js/md/app.js'
+            ]
+        },
+        psx: {
+            name: 'PlayStation',
+            platform: 'PlayStation',
+            systemId: 'psx',
+            canvasWidth: 320,
+            canvasHeight: 240,
+            romAccept: '.cue,.bin,.img,.iso,.chd,.pbp,.exe,.ccd,.mds,.m3u',
+            multiple: true,
+            // No TAS movie format, no CDL buffer, and the CHR viewer does not read PSX VRAM.
+            features: { tas: false, debugger: false, spriteEditor: false },
+            scripts: [
+                'js/psx/core.js',
+                'js/psx/apu.js',
+                'js/psx/ram.js',
+                'js/psx/app.js'
             ]
         }
     };
@@ -92,6 +113,7 @@
         const romInput = document.getElementById('romFileInput');
         if (romInput) {
             romInput.accept = config.romAccept;
+            romInput.multiple = !!config.multiple;
         }
 
         const canvas = document.getElementById('gameCanvas');
@@ -109,6 +131,17 @@
         document.querySelectorAll('[data-widget-system]').forEach((link) => {
             const base = link.getAttribute('data-widget-system');
             link.href = `${base}?systemId=${config.systemId}`;
+        });
+
+        const features = config.features || {};
+        const featurePanels = [
+            ['tasPanel', !!features.tas],
+            ['debuggerPanel', !!features.debugger],
+            ['spritePanel', !!features.spriteEditor]
+        ];
+        featurePanels.forEach(([id, visible]) => {
+            const panel = document.getElementById(id);
+            if (panel) panel.classList.toggle('d-none', !visible);
         });
 
         return config;

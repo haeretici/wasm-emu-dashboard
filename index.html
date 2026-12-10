@@ -35,15 +35,9 @@
                     <li>
                         <a class="dropdown-item py-1" data-platform-link="md" href="index.html?system=md">Sega</a>
                     </li>
-                </ul>
-            </div>
-
-            <!-- Sprite Editor Dropdown -->
-            <div class="dropdown">
-                <span class="menu-item dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Sprite Editor</span>
-                <ul class="dropdown-menu dropdown-menu-dark shadow border-secondary border-opacity-25 text-xxs">
-                    <li><a class="dropdown-item py-1 open-sprite-editor window-opener" href="widgets/chr-viewer/">CHR ROM</a></li>
-                    <li><a class="dropdown-item py-1 open-sprite-editor window-opener" href="widgets/chr-viewer/?type=state">CHR State</a></li>
+                    <li>
+                        <a class="dropdown-item py-1" data-platform-link="psx" href="index.html?system=psx">PlayStation</a>
+                    </li>
                 </ul>
             </div>
 
@@ -109,10 +103,20 @@
                     </div>
 
                     <span class="label-retro mb-2">Audio Controls</span>
-                    <div class="form-check form-switch mb-1">
+                    <div class="form-check form-switch mb-3">
                         <input class="form-check-input" type="checkbox" role="switch" id="settingAudioEnabled" checked>
                         <label class="form-check-label label-retro text-light mb-0" style="cursor: pointer;" for="settingAudioEnabled">Enable audio</label>
                     </div>
+
+                    <span class="label-retro mb-2">Emulation Speed</span>
+                    <label class="text-xxs text-muted mb-0 d-block" for="settingEmulationSpeed">Normal speed</label>
+                    <select id="settingEmulationSpeed" class="form-select form-select-retro w-100 mb-2" title="Target emulation speed. 100% keeps the current one-frame-per-refresh clock."></select>
+                    <label class="text-xxs text-muted mb-0 d-block" for="settingFastForwardSpeed">Fast forward speed</label>
+                    <select id="settingFastForwardSpeed" class="form-select form-select-retro w-100 mb-2" title="Speed while the fast-forward hotkey is held."></select>
+                    <label class="text-xxs text-muted mb-0 d-block" for="settingTurboSpeed">Turbo speed</label>
+                    <select id="settingTurboSpeed" class="form-select form-select-retro w-100 mb-1" title="Speed while the turbo hotkey is held. Turbo wins if fast forward is held too."></select>
+                    <div class="text-xxs text-muted mb-2">Hold the fast-forward or turbo hotkey. Turbo wins if both are held.</div>
+                    <button type="button" id="btnOpenHotkeys" class="btn btn-retro btn-retro-secondary w-100 text-xxs" onclick="openGlobalHotkeys()">Global Hotkeys</button>
                 </div>
             </div>
 
@@ -141,7 +145,7 @@
             </div>
 
             <div class="sidebar-footer">
-                <span>Planned additions: speed controls and custom macro mapping.</span>
+                <span>Planned additions: custom macro mapping.</span>
             </div>
         </aside>
 
@@ -182,24 +186,29 @@
                     </div>
                 </div>
                 <div class="panel-section-body">
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" role="switch" id="tasEnabledToggle">
+                        <label class="form-check-label label-retro text-light mb-0" style="cursor: pointer;" for="tasEnabledToggle">Enable TAS</label>
+                    </div>
+
                     <div class="row g-2 mb-2">
                         <div class="col-3">
-                            <button id="btnTasPlay" class="btn btn-retro btn-retro-cyan w-100" onclick="window.TASEngineUI.togglePlay()" title="Play/Pause movie, or pause/resume live REC overwrite (Space)" disabled>
+                            <button id="btnTasPlay" class="btn btn-retro btn-retro-cyan w-100" onclick="window.TASEngineUI.togglePlay()" title="Play or pause the movie, or pause and resume live REC overwrite." disabled>
                                 <i class="fa-solid fa-play"></i> Play
                             </button>
                         </div>
                         <div class="col-3">
-                            <button id="btnTasPlayStart" class="btn btn-retro btn-retro-cyan w-100" onclick="window.TASEngineUI.playFromStart()" title="Play from start (Home / Ctrl+Space)" disabled>
+                            <button id="btnTasPlayStart" class="btn btn-retro btn-retro-cyan w-100" onclick="window.TASEngineUI.playFromStart()" title="Play from the start of the movie." disabled>
                                 <i class="fa-solid fa-backward-fast"></i> Start
                             </button>
                         </div>
                         <div class="col-3">
-                            <button id="btnTasRecord" class="btn btn-retro btn-retro-red w-100" onclick="window.TASEngineUI.toggleRecord()" title="Live record ~60fps (R). Scrub/« back, then Space to overwrite from that point." disabled>
+                            <button id="btnTasRecord" class="btn btn-retro btn-retro-red w-100" onclick="window.TASEngineUI.toggleRecord()" title="Live record. Scrub back, then Play to overwrite from that point." disabled>
                                 <i class="fa-solid fa-circle"></i> Rec
                             </button>
                         </div>
                         <div class="col-3">
-                            <button id="btnTasStep" class="btn btn-retro btn-retro-secondary w-100" onclick="window.TASEngineUI.stepFrame()" title="Frame advance (F). Pauses live REC for precision." disabled>
+                            <button id="btnTasStep" class="btn btn-retro btn-retro-secondary w-100" onclick="window.TASEngineUI.stepFrame()" title="Frame advance. Pauses live REC for precision." disabled>
                                 <i class="fa-solid fa-forward-step"></i> Step
                             </button>
                         </div>
@@ -207,12 +216,12 @@
 
                     <div class="row g-2 mb-2">
                         <div class="col-3">
-                            <button id="btnTasPrevCp" class="btn btn-retro btn-retro-secondary w-100 text-xxs" onclick="window.TASEngineUI.prevCheckpoint()" title="Previous savestate checkpoint ([ or ,). Stays paused; later CPs kept until you overwrite (Space/F)." disabled>
+                            <button id="btnTasPrevCp" class="btn btn-retro btn-retro-secondary w-100 text-xxs" onclick="window.TASEngineUI.prevCheckpoint()" title="Previous savestate checkpoint. Stays paused. Later checkpoints stay until you overwrite." disabled>
                                 <i class="fa-solid fa-backward-step"></i> « CP
                             </button>
                         </div>
                         <div class="col-3">
-                            <button id="btnTasNextCp" class="btn btn-retro btn-retro-secondary w-100 text-xxs" onclick="window.TASEngineUI.nextCheckpoint()" title="Next savestate checkpoint (] or .). Works after scrubbing back (until you overwrite)." disabled>
+                            <button id="btnTasNextCp" class="btn btn-retro btn-retro-secondary w-100 text-xxs" onclick="window.TASEngineUI.nextCheckpoint()" title="Next savestate checkpoint. Works after scrubbing back until you overwrite." disabled>
                                 » CP <i class="fa-solid fa-forward-step"></i>
                             </button>
                         </div>
@@ -247,7 +256,7 @@
                         <span id="tasFrameDisplay" class="font-monospace text-xxs">Frame: 0 / 0</span>
                     </span>
                     <input type="range" class="form-range mb-1" id="tasFrameSlider" min="0" max="0" value="0" oninput="window.TASEngineUI.onSliderInput(event)" disabled>
-                    <div class="text-xxs text-muted mb-3">Slider snaps to savestates. Scrub back → stays paused → Space overwrites.</div>
+                    <div class="text-xxs text-muted mb-3">Slider snaps to savestates. Scrub back, then stays paused until you overwrite.</div>
 
                     <div class="label-retro mb-1 d-flex justify-content-between align-items-center">
                         <span>Piano Roll Editor</span>
@@ -285,6 +294,23 @@
                     </button>
                 </div>
             </div>
+
+            <div class="panel-section" id="spritePanel">
+                <div class="panel-section-header" data-panel-toggle="spritePanel">
+                    <div class="header-title">
+                        <i class="fa-solid fa-table-cells"></i>
+                        <span>Sprite Editor</span>
+                    </div>
+                    <div class="header-actions">
+                        <i class="fa-solid fa-chevron-down chevron"></i>
+                    </div>
+                </div>
+                <div class="panel-section-body">
+                    <span class="label-retro mb-2">CHR Windows</span>
+                    <a class="btn btn-retro btn-retro-cyan w-100 mb-2 text-decoration-none open-sprite-editor window-opener" href="widgets/chr-viewer/">CHR ROM</a>
+                    <a class="btn btn-retro btn-retro-secondary w-100 text-decoration-none open-sprite-editor window-opener" href="widgets/chr-viewer/?type=state">CHR State</a>
+                </div>
+            </div>
         </aside>
     </div>
 
@@ -319,6 +345,8 @@
 <script src="js/tas.js"></script>
 <script src="js/shared/audioContext.js"></script>
 <script src="js/shared/emulatorRuntime.js"></script>
+<script src="js/speed.js"></script>
+<script src="js/hotkeys.js"></script>
 <!-- System-specific core + app (blocking, same order as former index.php) -->
 <script>
     PageSystem.writeCoreScripts();

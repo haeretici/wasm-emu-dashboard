@@ -37,7 +37,7 @@
                                 <tr>
                                     <th style="width: 50px;">#</th>
                                     <th>Description</th>
-                                    <th>Code / Address:Value</th>
+                                    <th>Code</th>
                                     <th style="width: 100px;">Status</th>
                                     <th style="width: 80px;">Actions</th>
                                 </tr>
@@ -66,9 +66,9 @@
                         <input type="text" id="cheatDescription" class="form-control bg-dark text-light border-secondary" placeholder="Infinite Lives">
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Code (Game Genie or Hex)</label>
-                        <input type="text" id="cheatCode" class="form-control bg-dark text-light border-secondary" placeholder="E.g., AATOZA or 00A4:FF">
-                        <div class="form-text text-muted">Use Game Genie code or RAM address patching (ADDR:VAL).</div>
+                        <label class="form-label" id="cheatCodeLabel">Code</label>
+                        <textarea id="cheatCode" rows="6" spellcheck="false" autocomplete="off" class="form-control bg-dark text-light border-secondary" style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace;" placeholder=""></textarea>
+                        <div class="form-text text-muted" id="cheatCodeHelp">One code per line.</div>
                     </div>
                     <div class="form-check form-switch">
                         <input class="form-check-input" type="checkbox" id="cheatEnabled" checked>

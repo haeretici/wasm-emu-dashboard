@@ -63,6 +63,17 @@ function isKnownRomFilename(filename) {
     return Object.values(window.EmuHardwareMap).some((hw) => hw.extensions.includes(ext));
 }
 
+/**
+ * .bin is Mega Drive in auto-detect. With PlayStation selected it is a disc
+ * track and stays in the PlayStation library and emulator.
+ */
+function resolveRomSystem(filename, selectedSystemId) {
+    if (selectedSystemId === 'psx' && getRomFileExtension(filename) === '.bin') {
+        return { systemId: 'psx', config: window.EmuHardwareMap?.psx || null };
+    }
+    return detectSystemFromRom(filename, window.EmuHardwareMap);
+}
+
 function readFileToArrayBuffer(file) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();

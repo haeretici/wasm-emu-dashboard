@@ -20,11 +20,221 @@
             font-size: 0.75rem;
             line-height: 1.2;
         }
+
+        /* Retail pad positions. The shell class picks the console. */
+        .pad {
+            background:
+                radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, 0.05), transparent 52%),
+                #1c2230;
+            border: 2px solid #3d4658;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+            padding: 16px 18px 14px;
+            overflow-x: auto;
+        }
+        .pad-nes,
+        .pad-sms { border-radius: 14px; }
+        .pad-md { border-radius: 26px; }
+        .pad-snes,
+        .pad-psx { border-radius: 30px 30px 40px 40px; }
+        .pad-gb { border-radius: 12px 12px 26px 26px; }
+
+        .pad-shoulders {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 14px;
+        }
+        .pad-shoulder-col {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .pad-shoulder-col-end { align-items: flex-end; }
+
+        .pad-body {
+            display: grid;
+            grid-template-columns: minmax(268px, 300px) minmax(150px, 1fr) minmax(240px, 320px);
+            align-items: center;
+            gap: 10px 16px;
+        }
+        .pad-body-two {
+            grid-template-columns: minmax(268px, 300px) minmax(220px, 1fr);
+        }
+        .pad-body > :last-child { justify-self: end; }
+
+        .pad-dpad,
+        .pad-diamond {
+            display: grid;
+            gap: 6px;
+            justify-items: stretch;
+        }
+        .pad-dpad {
+            grid-template-columns: repeat(3, minmax(84px, 1fr));
+            grid-template-areas:
+                ". up ."
+                "left mid right"
+                ". down .";
+        }
+        .pad-diamond {
+            grid-template-columns: repeat(3, minmax(78px, 1fr));
+            grid-template-areas:
+                ". n ."
+                "w c e"
+                ". s .";
+        }
+        .pad-dpad-up { grid-area: up; }
+        .pad-dpad-left { grid-area: left; }
+        .pad-dpad-center { grid-area: mid; }
+        .pad-dpad-right { grid-area: right; }
+        .pad-dpad-down { grid-area: down; }
+        .face-n { grid-area: n; }
+        .face-w { grid-area: w; }
+        .face-c { grid-area: c; }
+        .face-e { grid-area: e; }
+        .face-s { grid-area: s; }
+
+        .pad-nub-slot {
+            min-height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .pad-nub {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 40% 35%, #5c677a, #12141a 70%);
+            border: 2px solid #2a3142;
+        }
+
+        .pad-row,
+        .pad-menu {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            align-items: flex-start;
+        }
+        .pad-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            width: 100%;
+            max-width: 320px;
+        }
+        .pad-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: 12px;
+            padding-right: 8px;
+        }
+
+        .pad-key {
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 3px;
+            min-width: 72px;
+        }
+        .pad-key-name {
+            min-height: 36px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1px;
+            padding: 4px 6px;
+            border-radius: 8px;
+            background: #2c3344;
+            border: 1px solid #8b95a8;
+            color: #f2f4f8;
+            font-weight: 700;
+            font-size: 0.78rem;
+            line-height: 1.05;
+            text-align: center;
+        }
+        .pad-key-glyph { font-size: 1rem; line-height: 1; }
+        .pad-key-word {
+            font-size: 0.62rem;
+            font-weight: 600;
+            letter-spacing: 0.01em;
+        }
+        .pad-key-bind { position: relative; display: block; }
+        .pad .binding-input {
+            min-width: 0;
+            width: 100%;
+            font-size: 0.68rem;
+            text-align: center;
+            padding: 2px 16px 2px 4px;
+        }
+        .pad-clear {
+            position: absolute;
+            right: 1px;
+            top: 50%;
+            transform: translateY(-50%);
+            border: 0;
+            background: transparent;
+            color: var(--bs-danger);
+            line-height: 1;
+            padding: 0 4px;
+            font-size: 0.9rem;
+        }
+
+        .pad-shoulders .pad-key { min-width: 96px; }
+        .pad-shoulders .pad-key-name {
+            border-radius: 12px 12px 5px 5px;
+            min-width: 96px;
+            padding: 8px 14px;
+        }
+        .pad-menu .pad-key-name,
+        .pad-footer .pad-key-name {
+            border-radius: 999px;
+            min-width: 74px;
+            font-size: 0.72rem;
+        }
+
+        .pad-nes .pad-key[data-button="A"] .pad-key-name,
+        .pad-nes .pad-key[data-button="B"] .pad-key-name,
+        .pad-gb .pad-key[data-button="A"] .pad-key-name,
+        .pad-gb .pad-key[data-button="B"] .pad-key-name,
+        .pad-sms .pad-key[data-button="1"] .pad-key-name,
+        .pad-sms .pad-key[data-button="2"] .pad-key-name,
+        .pad-md .pad-stack .pad-row:not(.pad-menu) .pad-key-name,
+        .pad-snes .pad-diamond .pad-key-name {
+            border-radius: 50%;
+            width: 48px;
+            height: 48px;
+            min-height: 48px;
+            margin-inline: auto;
+            padding: 0;
+        }
+        .pad-nes .pad-key[data-button="A"] .pad-key-name,
+        .pad-nes .pad-key[data-button="B"] .pad-key-name,
+        .pad-gb .pad-key[data-button="A"] .pad-key-name,
+        .pad-gb .pad-key[data-button="B"] .pad-key-name,
+        .pad-sms .pad-key[data-button="1"] .pad-key-name,
+        .pad-sms .pad-key[data-button="2"] .pad-key-name {
+            background: #8e2a2a;
+            border-color: #c45a5a;
+        }
+        .pad-snes .pad-key[data-button="Y"] .pad-key-name { background: #1f8a32; border-color: #8ee09a; }
+        .pad-snes .pad-key[data-button="X"] .pad-key-name { background: #1d5fd0; border-color: #9ec0ff; }
+        .pad-snes .pad-key[data-button="B"] .pad-key-name { background: #e2c200; border-color: #ffe56a; color: #1a1a1a; }
+        .pad-snes .pad-key[data-button="A"] .pad-key-name { background: #c62828; border-color: #ff8a8a; }
+        .pad-psx .pad-diamond .pad-key-name {
+            border-radius: 14px;
+            min-width: 76px;
+            min-height: 52px;
+        }
+        .pad-psx .pad-key[data-button="TRIANGLE"] .pad-key-glyph { color: #3dce55; }
+        .pad-psx .pad-key[data-button="CIRCLE"] .pad-key-glyph { color: #ff5a5a; }
+        .pad-psx .pad-key[data-button="CROSS"] .pad-key-glyph { color: #6aa7ff; }
+        .pad-psx .pad-key[data-button="SQUARE"] .pad-key-glyph { color: #f09ad4; }
     </style>
 </head>
 <body class="bg-dark text-light py-4">
 
-    <div class="container-fluid px-4" style="max-width: 800px;">
+    <div class="container-fluid px-4" style="max-width: 1120px;">
         <div class="row g-4">
             <div class="col-12">
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-2">
@@ -63,8 +273,8 @@
                     </div>
                     <div class="card-footer border-secondary py-2">
                         <small class="text-muted">
-                            Click a binding field, then press a keyboard key or gamepad button to assign it.
-                            Press <kbd>Esc</kbd> to cancel binding. Connect a gamepad before binding gamepad inputs.
+                            The pad matches that console. Click a button’s field, then press a keyboard key or gamepad button.
+                            Press <kbd>Esc</kbd> to cancel. Connect a gamepad before binding gamepad inputs.
                         </small>
                     </div>
                 </div>

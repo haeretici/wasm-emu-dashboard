@@ -30,6 +30,16 @@ strict NON-COMMERCIAL restrictions for SNES and Genesis/Mega Drive emulation:
    - Restriction: STRICTLY NON-COMMERCIAL USE. Redistributing modified source code
                   requires full source disclosure of all linked components.
 
+4. PlayStation core (PCSX ReARMed):
+   - Location: src/psx/pcsx_rearmed/ and the browser host in src/psx/frontend/
+   - License: GNU GPL v2 (Copyright PCSX / PCSX ReARMed authors)
+   - The linked browser host is covered by that GPL v2. See COPYING in the core tree.
+
+5. OpenBIOS (bundled at src/psx/bios/openbios.bin):
+   - License: MIT (PCSX-Redux / nugget OpenBIOS)
+   - Clean-room PlayStation BIOS. This dashboard does not ship a retail BIOS and
+     does not fall back to PCSX ReARMed's HLE BIOS.
+
 Please refer to the LICENSE/copyright files within each respective subdirectory
 under 'src/' for their full licensing terms.
 

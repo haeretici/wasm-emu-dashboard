@@ -21,7 +21,7 @@ async function importRomFile(file, options = {}) {
     const pageSystemId = options.systemId
         ?? GlobalConfiguration.systemId
         ?? (typeof getPageSystemId === 'function' ? getPageSystemId() : null);
-    const detected = detectSystemFromRom(file.name, window.EmuHardwareMap);
+    const detected = resolveRomSystem(file.name, pageSystemId);
 
     if (pageSystemId && detected.systemId !== pageSystemId) {
         const currentName = window.EmuHardwareMap[pageSystemId]?.name || pageSystemId;
@@ -74,15 +74,25 @@ function setupFileInputHandler() {
     if (!fileInput) return;
 
     fileInput.addEventListener('change', async (event) => {
-        const file = event.target.files[0];
+        const files = Array.from(event.target.files || []);
         event.target.value = '';
-        if (!file) return;
-        await importRomFile(file);
+        if (!files.length) return;
+        if (typeof getPageSystemId === 'function' && getPageSystemId() === 'psx'
+            && files.length > 1 && typeof importPsxDiscFiles === 'function') {
+            await importPsxDiscFiles(files);
+            return;
+        }
+        await importRomFile(files[0]);
     });
 }
 
 function setupRomDropZone(target = document.body) {
     setupRomFileDropZone(target, async (files) => {
+        if (typeof getPageSystemId === 'function' && getPageSystemId() === 'psx'
+            && files.length > 1 && typeof importPsxDiscFiles === 'function') {
+            await importPsxDiscFiles(files);
+            return;
+        }
         await importRomFile(files[0]);
     });
 }
@@ -129,7 +139,9 @@ function setEmulatorPaused(paused) {
 
     // Already in desired flag state: still re-assert the native loop (desync safety).
     if (window.isPaused === want) {
-        if (want && gameModule && typeof gameModule._pause_emulator === 'function') {
+        if (want && typeof window.syncEmulationClock === 'function') {
+            window.syncEmulationClock();
+        } else if (want && gameModule && typeof gameModule._pause_emulator === 'function') {
             gameModule._pause_emulator();
         }
         return;
@@ -138,7 +150,9 @@ function setEmulatorPaused(paused) {
     window.isPaused = want;
 
     if (want) {
-        if (gameModule && typeof gameModule._pause_emulator === 'function') {
+        if (typeof window.syncEmulationClock === 'function') {
+            window.syncEmulationClock();
+        } else if (gameModule && typeof gameModule._pause_emulator === 'function') {
             gameModule._pause_emulator();
         }
         if (btn) btn.innerText = 'Resume';
@@ -155,10 +169,12 @@ function setEmulatorPaused(paused) {
                 gameModule._pause_emulator();
             }
             if (btn) btn.innerText = 'Resume';
-            console.log('[TAS] Free-run blocked while TAS is active. Use TAS Play/Space.');
+            console.log('[TAS] Free-run blocked while TAS is active. Use TAS Play.');
             return;
         }
-        if (gameModule && typeof gameModule._resume_emulator === 'function') {
+        if (typeof window.syncEmulationClock === 'function') {
+            window.syncEmulationClock();
+        } else if (gameModule && typeof gameModule._resume_emulator === 'function') {
             gameModule._resume_emulator();
         }
         if (btn) btn.innerText = 'Pause';

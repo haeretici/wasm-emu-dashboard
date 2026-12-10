@@ -1,10 +1,15 @@
 #!/bin/bash
-rm js/nes/core.* js/snes/core.* js/md/genesis.*
-
-set -euo pipefail
+# Usage: ./bin/compile.sh [all|nes|snes|md|psx]
+TARGET="${1:-all}"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+
+if [ "$TARGET" = "all" ]; then
+  rm -f js/nes/core.* js/snes/core.* js/md/genesis.* js/psx/core.*
+fi
+
+set -euo pipefail
 
 if [ -f "$HOME/emsdk/emsdk_env.sh" ]; then
   # shellcheck disable=SC1091
@@ -64,10 +69,28 @@ rebuild_md() {
   mv -f src/md/sdl/genesis.wasm js/md/
 }
 
-echo "Building NES..."
-rebuild_nes
-echo "Building SNES..."
-rebuild_snes
-echo "Building MD..."
-rebuild_md
-echo "All cores built."
+rebuild_psx() {
+  (cd src/psx && make -f Makefile.wasm)
+}
+
+case "$TARGET" in
+  nes)  echo "Building NES..."; rebuild_nes ;;
+  snes) echo "Building SNES..."; rebuild_snes ;;
+  md)   echo "Building MD..."; rebuild_md ;;
+  psx)  echo "Building PSX..."; rebuild_psx ;;
+  all)
+    echo "Building NES..."
+    rebuild_nes
+    echo "Building SNES..."
+    rebuild_snes
+    echo "Building MD..."
+    rebuild_md
+    echo "Building PSX..."
+    rebuild_psx
+    ;;
+  *)
+    echo "Unknown target: $TARGET" >&2
+    exit 1
+    ;;
+esac
+echo "Core build finished ($TARGET)."

@@ -33,6 +33,9 @@ const EmulatorRuntime = {
      * @param {number} [options.fpsLimit=60]
      * @param {(module: object) => void|Promise<void>} [options.onAfterLoad]
      * @param {boolean} [options.autoBoot=true]
+     * @param {(romBuffer: ArrayBuffer) => Promise<boolean>} [options.loadContent]
+     *        When set, replaces the malloc/_init_emulator path. Used by PSX,
+     *        which has to land a cue and its bins in MEMFS.
      */
     configure(options) {
         if (!options || typeof options.factory !== 'function') {
@@ -163,6 +166,20 @@ const EmulatorRuntime = {
             this.stopFrameLoop();
 
             originalRomBuffer = romBuffer.slice(0);
+
+            if (typeof this.config.loadContent === 'function') {
+                const ok = await this.config.loadContent(romBuffer);
+                if (!ok) {
+                    console.error('Failed to initialize emulator with ROM data.');
+                    isLoaded = false;
+                    return;
+                }
+                console.log(`Emulator initialized successfully with ROM: [${currentRomName}]`);
+                isLoaded = true;
+                await this._afterRomLoaded();
+                return;
+            }
+
             const romArray = new Uint8Array(romBuffer);
 
             // Drop any previously retained ROM allocation (NES / SNES keepRomPtr path)
@@ -197,26 +214,7 @@ const EmulatorRuntime = {
 
             console.log(`Emulator initialized successfully with ROM: [${currentRomName}]`);
             isLoaded = true;
-
-            if (typeof updateLoadButtonState === 'function') {
-                await updateLoadButtonState();
-            }
-            if (typeof initSpriteEditorsPalletes === 'function') {
-                initSpriteEditorsPalletes();
-            }
-            if (typeof renderCHRViewer === 'function') {
-                setTimeout(() => { renderCHRViewer(); }, 100);
-            }
-
-            if (typeof this.config.onAfterLoad === 'function') {
-                await this.config.onAfterLoad(gameModule);
-            }
-
-            if (typeof applyStoredCheatsForCurrentGame === 'function') {
-                applyStoredCheatsForCurrentGame();
-            }
-
-            this.startFrameLoop();
+            await this._afterRomLoaded();
         } catch (e) {
             console.error('Exception thrown during ROM load / init:', e);
             if (romPtr !== null && gameModule && typeof gameModule._my_free === 'function') {
@@ -227,7 +225,40 @@ const EmulatorRuntime = {
         }
     },
 
+    async _afterRomLoaded() {
+        if (typeof updateLoadButtonState === 'function') {
+            await updateLoadButtonState();
+        }
+        if (typeof initSpriteEditorsPalletes === 'function') {
+            initSpriteEditorsPalletes();
+        }
+        if (typeof renderCHRViewer === 'function') {
+            setTimeout(() => { renderCHRViewer(); }, 100);
+        }
+
+        if (typeof this.config.onAfterLoad === 'function') {
+            await this.config.onAfterLoad(gameModule);
+        }
+
+        if (typeof applyStoredCheatsForCurrentGame === 'function') {
+            applyStoredCheatsForCurrentGame();
+        }
+
+        this.startFrameLoop();
+        if (typeof window.syncEmulationClock === 'function') {
+            window.syncEmulationClock();
+        }
+    },
+
     paintScreen() {
+        // At 100% the core loop owns frames, so cheats land on the paint.
+        // Other speeds poke inside SpeedDriver, once per emulated frame.
+        if (window.GlobalConfiguration?.systemId === 'psx'
+            && !(window.SpeedDriver && window.SpeedDriver.active)
+            && typeof window.applyActivePsxCheats === 'function') {
+            window.applyActivePsxCheats();
+        }
+
         if (!gameModule || !this.canvas || !this.ctx) return;
 
         const start = performance.now();

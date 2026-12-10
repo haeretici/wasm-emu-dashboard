@@ -150,7 +150,7 @@ const GameLibrary = {
         let lastImportedSystemId = null;
 
         for (const file of romFiles) {
-            const detected = detectSystemFromRom(file.name, window.EmuHardwareMap);
+            const detected = resolveRomSystem(file.name, this.systemId);
             const targetSystemId = detected.systemId;
 
             if (targetSystemId !== this.systemId) {

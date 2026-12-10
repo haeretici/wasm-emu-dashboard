@@ -7,10 +7,10 @@
  *
  * Recording modes:
  *   - Live REC: ~60fps auto-advance while capturing held keys (normal gameplay).
- *   - Frame step (F): pause live advance, step one frame (precision / polish).
+ *   - Frame step: pause live advance, step one frame (precision / polish).
  *   - Rerecord: scrub/prev-checkpoint while REC stays on → transport stays PAUSED so
  *     you can aim and still jump Next CP. Future log + caches are truncated only when
- *     you commit overwrite (Space / live REC resume / live frame-step).
+ *     you commit overwrite (Play, live REC resume, or frame-step).
  *
  * Determinism: every stepped frame injects joypad state from the piano-roll entry for
  * that frame (after live REC has overwritten it from held keys). Never rely on
@@ -311,6 +311,24 @@ window.TASEngine = {
     stopLiveRecord() {
         this.isLiveRecording = false;
         this._cancelRecordLoop();
+    },
+
+    /**
+     * Drop TAS ownership of the clock. Hotkeys and transport stay inert
+     * until the panel checkbox is checked again. Does not wipe the movie.
+     * Resumes free-run only if TAS was stepping frames.
+     */
+    disarm() {
+        const wasStepping = this.isPlaying || this.isLiveRecording;
+        this.isPlaying = false;
+        this.isRecording = false;
+        this.isLiveRecording = false;
+        this._seeking = false;
+        this._cancelPlaybackLoop();
+        this._cancelRecordLoop();
+        if (wasStepping && typeof setEmulatorPaused === 'function') {
+            setEmulatorPaused(false);
+        }
     },
 
     /**
@@ -1367,27 +1385,73 @@ window.TASEngineUI = {
         this.setPlayButtonPaused(!running);
     },
 
-    onEmulatorLoadStateChanged(loaded) {
-        this.cacheElements(true);
+    /**
+     * The panel checkbox is the arm switch. Off by default so TAS hotkeys
+     * cannot step the core or take savestates by accident.
+     */
+    isControllerEnabled() {
+        const box = document.getElementById('tasEnabledToggle');
+        return !!(box && box.checked);
+    },
 
-        const controls = [
+    transportControls() {
+        this.cacheElements();
+        return [
             this.playBtn, this.playStartBtn, this.recBtn, this.stepBtn,
             this.prevCpBtn, this.nextCpBtn,
             this.importBtn, this.exportBtn, this.clearBtn, this.slider
         ];
-        controls.forEach((btn) => {
-            if (btn) btn.disabled = !loaded;
+    },
+
+    setTransportDisabled(disabled) {
+        this.transportControls().forEach((btn) => {
+            if (btn) btn.disabled = disabled;
         });
+    },
+
+    onEnabledToggle() {
+        this.cacheElements(true);
+        if (!this.isControllerEnabled()) {
+            window.TASEngine.disarm();
+            this.setTransportDisabled(true);
+            this.syncTransportButtons();
+            return;
+        }
+        if (!window.isLoaded) {
+            this.setTransportDisabled(true);
+            return;
+        }
+        // First arm after load: pin frame 0. Later arms keep the movie.
+        window.TASEngine.ensureFrame0Cache();
+        this.setTransportDisabled(false);
+        this.syncSnapshotSettingsUI();
+        this.syncTransportButtons();
+        this.updateTimelineUI();
+        this.renderPianoRoll(true);
+    },
+
+    onEmulatorLoadStateChanged(loaded) {
+        this.cacheElements(true);
+        const armed = loaded && this.isControllerEnabled();
+        this.setTransportDisabled(!armed);
 
         if (loaded) {
             window.TASEngine.clear();
-            // Pin boot savestate once the core is ready (no TAS input hooks yet).
-            window.TASEngine.ensureFrame0Cache();
-            this.syncSnapshotSettingsUI();
-            this.syncTransportButtons();
-            this.updateTimelineUI();
-            this.renderPianoRoll(true);
-            console.log("[TAS UI] Enabled controls and initialized timeline.");
+            if (armed) {
+                // Pin boot savestate only after the user armed the controller.
+                window.TASEngine.ensureFrame0Cache();
+                this.syncSnapshotSettingsUI();
+                this.syncTransportButtons();
+                this.updateTimelineUI();
+                this.renderPianoRoll(true);
+                console.log("[TAS UI] Enabled controls and initialized timeline.");
+            } else {
+                if (this.grid) this.grid.innerHTML = "";
+                if (this.display) this.display.innerText = "Frame: 0 / 0";
+                this._lastRenderKey = '';
+                this.syncSnapshotSettingsUI();
+                this.syncTransportButtons();
+            }
         } else {
             window.TASEngine.clear();
             if (this.grid) this.grid.innerHTML = "";
@@ -1399,6 +1463,7 @@ window.TASEngineUI = {
     },
 
     togglePlay() {
+        if (!this.isControllerEnabled()) return;
         this.cacheElements();
         window.TASEngine.toggleTransport();
         this.syncTransportButtons();
@@ -1407,6 +1472,7 @@ window.TASEngineUI = {
     },
 
     play() {
+        if (!this.isControllerEnabled()) return;
         window.TASEngine.play();
         this.syncTransportButtons();
     },
@@ -1415,6 +1481,7 @@ window.TASEngineUI = {
      * Restart movie from frame 0 and play.
      */
     playFromStart() {
+        if (!this.isControllerEnabled()) return;
         this.cacheElements();
         window.TASEngine.playFromStart();
         this.syncTransportButtons();
@@ -1428,6 +1495,7 @@ window.TASEngineUI = {
     },
 
     toggleRecord() {
+        if (!this.isControllerEnabled()) return;
         this.cacheElements();
         window.TASEngine.toggleRecord();
         this.syncTransportButtons();
@@ -1436,6 +1504,7 @@ window.TASEngineUI = {
     },
 
     stepFrame() {
+        if (!this.isControllerEnabled()) return;
         this.cacheElements();
         // Single-frame precision: kill movie play + live auto-advance, then one tick.
         window.TASEngine.isPlaying = false;
@@ -1451,6 +1520,7 @@ window.TASEngineUI = {
     },
 
     onSliderInput(event) {
+        if (!this.isControllerEnabled()) return;
         this.cacheElements();
         // Slider lands on green-zone snapshots only (snap inside scrubToFrame).
         // After scrub: always paused — Space resumes live overwrite if REC is on.
@@ -1466,6 +1536,7 @@ window.TASEngineUI = {
     },
 
     prevCheckpoint() {
+        if (!this.isControllerEnabled()) return;
         this.cacheElements();
         window.TASEngine.goToPreviousCheckpoint();
         this.syncTransportButtons();
@@ -1474,6 +1545,7 @@ window.TASEngineUI = {
     },
 
     nextCheckpoint() {
+        if (!this.isControllerEnabled()) return;
         this.cacheElements();
         window.TASEngine.goToNextCheckpoint();
         this.syncTransportButtons();
@@ -1485,6 +1557,7 @@ window.TASEngineUI = {
      * Clear piano roll + all TAS savestates (user-facing; confirms first).
      */
     clearAll() {
+        if (!this.isControllerEnabled()) return;
         this.cacheElements();
         if (!window.isLoaded) return;
         const hasData =
@@ -1508,6 +1581,7 @@ window.TASEngineUI = {
     },
 
     importClick() {
+        if (!this.isControllerEnabled()) return;
         const fileInput = document.getElementById('tasImportFileInput');
         if (fileInput) fileInput.click();
     },
@@ -1547,7 +1621,7 @@ window.TASEngineUI = {
         if (eng.isRecording && eng.isLiveRecording) {
             mode = ' | REC live';
         } else if (eng.isRecording) {
-            mode = ' | REC paused — Space to overwrite';
+            mode = ' | REC paused — Play to overwrite';
         } else if (eng.isPlaying) {
             mode = ' | playing';
         }
@@ -1652,6 +1726,7 @@ window.TASEngineUI = {
     },
 
     onRowClick(frameIndex) {
+        if (!this.isControllerEnabled()) return;
         // Exact frame from piano roll (no snap) — still stays paused after seek.
         window.TASEngine.scrubToFrame(frameIndex, { snap: false });
         this.syncTransportButtons();
@@ -1696,6 +1771,11 @@ document.addEventListener('DOMContentLoaded', () => {
         configurable: true
     });
 
+    const tasToggle = document.getElementById('tasEnabledToggle');
+    if (tasToggle) {
+        tasToggle.addEventListener('change', () => window.TASEngineUI.onEnabledToggle());
+    }
+
     // Restore snapshot interval / max-keep before any TAS use (per-system IDB).
     window.TASEngine.loadSnapshotSettings().then((ok) => {
         window.TASEngineUI.syncSnapshotSettingsUI();
@@ -1708,7 +1788,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
-/** True when the focused element is a text field (TAS hotkeys must not steal typing). */
+/** True when the focused element is a text field (global hotkeys must not steal typing). */
 function tasIsTypingTarget(el) {
     if (!el || el === document.body) return false;
     if (el.isContentEditable) return true;
@@ -1723,50 +1803,4 @@ function tasIsTypingTarget(el) {
     return false;
 }
 
-window.addEventListener('keydown', (event) => {
-    if (!window.isLoaded || tasIsTypingTarget(document.activeElement)) {
-        return;
-    }
 
-    if (event.code === 'Space') {
-        // Always prevent page scroll; only drive TAS when in REC/playback context.
-        event.preventDefault();
-        if (!event.repeat) {
-            // Ctrl/Meta+Space = play movie from frame 0 (needs a run / will init).
-            // Bare Space = live-REC pause/resume, or movie play/pause (see toggleTransport).
-            if (event.ctrlKey || event.metaKey) {
-                window.TASEngineUI.playFromStart();
-            } else {
-                window.TASEngineUI.togglePlay();
-            }
-        }
-    } else if (event.code === 'Home') {
-        event.preventDefault();
-        if (!event.repeat) {
-            window.TASEngineUI.playFromStart();
-        }
-    } else if (event.code === 'KeyF') {
-        // Ignore OS key-repeat: held F must not storm multi-frame steps.
-        event.preventDefault();
-        if (!event.repeat) {
-            window.TASEngineUI.stepFrame();
-        }
-    } else if (event.code === 'KeyR') {
-        event.preventDefault();
-        if (!event.repeat) {
-            window.TASEngineUI.toggleRecord();
-        }
-    } else if (event.code === 'BracketLeft' || event.code === 'Comma') {
-        // [ or , → previous checkpoint (rerecord rewind)
-        event.preventDefault();
-        if (!event.repeat) {
-            window.TASEngineUI.prevCheckpoint();
-        }
-    } else if (event.code === 'BracketRight' || event.code === 'Period') {
-        // ] or . → next checkpoint
-        event.preventDefault();
-        if (!event.repeat) {
-            window.TASEngineUI.nextCheckpoint();
-        }
-    }
-});

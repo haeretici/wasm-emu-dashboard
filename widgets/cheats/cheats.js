@@ -24,6 +24,7 @@ async function init() {
         }
 
         document.getElementById('gameNameDisplay').textContent = currentGameName;
+        applyCheatEntryHelp(currentSystemId);
         document.getElementById('statusMessage').textContent = `Loaded game context: ${currentGameName}`;
         setTimeout(() => {
             document.getElementById('statusMessage').style.display = 'none';
@@ -87,6 +88,8 @@ function renderTable() {
 
         const tdCode = document.createElement('td');
         tdCode.textContent = cheat.code;
+        tdCode.style.whiteSpace = 'pre-wrap';
+        tdCode.style.fontFamily = 'ui-monospace, SFMono-Regular, Menlo, monospace';
         tr.appendChild(tdCode);
 
         const tdStatus = document.createElement('td');
@@ -161,7 +164,10 @@ async function saveCheatForm() {
     }
 
     if (typeof parseCheatCodeForSystem === 'function' && !parseCheatCodeForSystem(code, currentSystemId)) {
-        alert('Invalid cheat code for this system. Use Game Genie letters or ADDR:VAL hex form.');
+        const hint = typeof cheatFormatHint === 'function'
+            ? cheatFormatHint(currentSystemId)
+            : 'Invalid cheat code for this system.';
+        alert(hint);
         return;
     }
 
@@ -176,6 +182,45 @@ async function saveCheatForm() {
     await saveCheatsDB();
     renderTable();
     modalInstance.hide();
+}
+
+function cheatEntryHelp(systemId) {
+    if (systemId === 'psx') {
+        return {
+            label: 'GameShark codes',
+            placeholder: '8011A692 0167\n8011A694 015C\n8011A696 0101',
+            help: 'One code per line. 16-bit writes use 8 hex digits, a space, then 4 (80). 32-bit writes use 8 digits for the value (90).'
+        };
+    }
+    if (systemId === 'snes') {
+        return {
+            label: 'Game Genie or hex',
+            placeholder: 'C28A-6D0F',
+            help: 'One code per line. Game Genie is 8 characters. Hex is ADDR:VAL.'
+        };
+    }
+    if (systemId === 'md') {
+        return {
+            label: 'Game Genie or hex',
+            placeholder: 'REVT-AA8W',
+            help: 'One code per line. Game Genie is 8 characters. Hex is ADDR:VAL.'
+        };
+    }
+    return {
+        label: 'Game Genie or hex',
+        placeholder: 'SXIOPO',
+        help: 'One code per line. Game Genie is 6 or 8 letters. Hex is ADDR:VAL or ADDR:VAL:COMPARE.'
+    };
+}
+
+function applyCheatEntryHelp(systemId) {
+    const help = cheatEntryHelp(systemId);
+    const label = document.getElementById('cheatCodeLabel');
+    const field = document.getElementById('cheatCode');
+    const note = document.getElementById('cheatCodeHelp');
+    if (label) label.textContent = help.label;
+    if (field) field.placeholder = help.placeholder;
+    if (note) note.textContent = help.help;
 }
 
 function setStatus(message, kind) {
