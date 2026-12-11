@@ -1,45 +1,63 @@
 /**
  * Pulls the core's 44100 Hz stereo ring into a ScriptProcessor.
- * The planar layout matches the SNES bridge: left[0..n), right[n..2n).
+ * The planar layout matches the other cores: left[0..n), right[n..2n).
+ * Speed changes go through EmuStretchPlayback.
  */
 var ac = null;
 var noSound = false;
+var playback = null;
+
+function psxPlayback() {
+    if (playback) return playback;
+    playback = EmuStretchPlayback.create({
+        active: function () {
+            return !!(isLoaded && gameModule && AudioContextManager.shouldOutputAudio()
+                && typeof gameModule._fill_audio_buffer === 'function');
+        },
+        canStretch: function () {
+            return typeof gameModule._get_audio_queued === 'function';
+        },
+        clear: function () {
+            if (typeof gameModule._clear_audio_queue === 'function') gameModule._clear_audio_queue();
+        },
+        pull: function (maxFrames) {
+            return EmuStretchPlayback.pullPlanar(maxFrames);
+        },
+        direct: function (outL, outR, frames) {
+            var ptr = gameModule._fill_audio_buffer(Math.min(frames, 2048));
+            var sound;
+            var n;
+            var i;
+            if (!ptr) {
+                outL.fill(0);
+                outR.fill(0);
+                return;
+            }
+            sound = new Float32Array(gameModule.HEAPF32.buffer, ptr, 2048 * 2);
+            n = Math.min(frames, 2048);
+            for (i = 0; i < n; i++) {
+                outL[i] = sound[i];
+                outR[i] = sound[2048 + i];
+            }
+            for (i = n; i < frames; i++) {
+                outL[i] = 0;
+                outR[i] = 0;
+            }
+        }
+    });
+    return playback;
+}
 
 function scriptNodeProcess(e) {
-    const outputL = e.outputBuffer.getChannelData(0);
-    const outputR = e.outputBuffer.getChannelData(1);
-    const frames = outputL.length;
-
-    if (!isLoaded || !gameModule || !AudioContextManager.shouldOutputAudio()
-        || typeof gameModule._fill_audio_buffer !== 'function') {
-        outputL.fill(0);
-        outputR.fill(0);
-        return;
-    }
-
-    const ptr = gameModule._fill_audio_buffer(frames);
-    if (!ptr) {
-        outputL.fill(0);
-        outputR.fill(0);
-        return;
-    }
-
-    const sound = new Float32Array(gameModule.HEAPF32.buffer, ptr, 2048 * 2);
-    const n = Math.min(frames, 2048);
-    for (let i = 0; i < n; i++) {
-        outputL[i] = sound[i];
-        outputR[i] = sound[2048 + i];
-    }
-    for (let i = n; i < frames; i++) {
-        outputL[i] = 0;
-        outputR[i] = 0;
-    }
+    var outputL = e.outputBuffer.getChannelData(0);
+    var outputR = e.outputBuffer.getChannelData(1);
+    psxPlayback().process(outputL, outputR);
 }
 
 function enableSound() {
     if (!AudioContextManager.isEnabled()) return;
 
-    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    var AudioContext = window.AudioContext || window.webkitAudioContext;
     if (!AudioContext) {
         noSound = true;
         return;
@@ -55,7 +73,7 @@ function enableSound() {
         return;
     }
 
-    let scriptNode = null;
+    var scriptNode = null;
     if (ac.createScriptProcessor) {
         scriptNode = ac.createScriptProcessor(2048, 0, 2);
     } else if (ac.createJavaScriptNode) {

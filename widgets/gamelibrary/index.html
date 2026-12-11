@@ -90,7 +90,7 @@
                     <div>
                         <h4 class="mb-1 text-info" id="systemTitle">Game Library</h4>
                         <p class="text-muted small mb-0">
-                            Browse ROMs saved for this system. Drop ROM files on the grid or click a game to load it in the emulator window.
+                            Games in the <strong>games/</strong> folder are read from disk when PHP is running. The browser keeps a ROM only when it is not already there. Save states and memory cards stay in the browser.
                         </p>
                     </div>
                     <div class="d-flex flex-wrap gap-2 align-items-center">
@@ -107,7 +107,7 @@
                     </div>
                 </div>
                 <div id="statusMessage" class="alert alert-secondary py-2 small mb-3">Loading…</div>
-                <p class="text-muted small my-3">Export All / Import All backs up ROMs, metadata, and screenshots across every console. Importing overwrites existing entries with matching keys. Save states and gamepad settings are not included.</p>
+                <p class="text-muted small my-3">Export All / Import All backs up browser-stored ROMs, metadata, and screenshots. Games that live in the games/ folder are not part of that file. Save states and gamepad settings are not included.</p>
             </div>
 
             <div class="col-12">

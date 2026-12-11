@@ -1,7 +1,6 @@
 let isCanvasFullscreen = false;
 let fullscreenResizeHandler = null;
 let fullscreenKeydownHandler = null;
-let fullscreenCanvasClickHandler = null;
 
 function getGameCanvas() {
     return document.getElementById('gameCanvas');
@@ -13,17 +12,40 @@ function getCanvasAspectRatio(canvas) {
     return { w, h };
 }
 
+/** PSX display is a 4:3 television with bilinear scale, not the raw framebuffer pixels. */
+function pageUsesPsxPresentation() {
+    return document.body && document.body.id === 'psx-container';
+}
+
+function fitDisplayBox(maxW, maxH, srcW, srcH) {
+    if (pageUsesPsxPresentation()) {
+        const scale = Math.min(maxW / 4, maxH / 3);
+        return {
+            w: Math.max(1, Math.floor(scale * 4)),
+            h: Math.max(1, Math.floor(scale * 3))
+        };
+    }
+    const scale = Math.min(maxW / srcW, maxH / srcH);
+    return {
+        w: Math.max(1, Math.floor(srcW * scale)),
+        h: Math.max(1, Math.floor(srcH * scale))
+    };
+}
+
+function applyCanvasFiltering(canvas) {
+    canvas.style.imageRendering = pageUsesPsxPresentation() ? 'auto' : 'pixelated';
+}
+
 function updateFullscreenCanvasSize() {
     const canvas = getGameCanvas();
     if (!canvas || !isCanvasFullscreen) return;
 
     const { w, h } = getCanvasAspectRatio(canvas);
-    const scale = Math.min(window.innerWidth / w, window.innerHeight / h);
-    const displayW = Math.floor(w * scale);
-    const displayH = Math.floor(h * scale);
+    const box = fitDisplayBox(window.innerWidth, window.innerHeight, w, h);
 
-    canvas.style.width = `${displayW}px`;
-    canvas.style.height = `${displayH}px`;
+    canvas.style.width = `${box.w}px`;
+    canvas.style.height = `${box.h}px`;
+    applyCanvasFiltering(canvas);
 }
 
 function updateCanvasSize() {
@@ -39,18 +61,16 @@ function updateCanvasSize() {
     if (!container) return;
 
     const { w, h } = getCanvasAspectRatio(canvas);
-    
+
     // Subtract padding of the container (16px on each side = 32px total)
     const padding = 32;
     const containerW = Math.max(32, container.clientWidth - padding);
     const containerH = Math.max(32, container.clientHeight - padding);
+    const box = fitDisplayBox(containerW, containerH, w, h);
 
-    const scale = Math.min(containerW / w, containerH / h);
-    const displayW = Math.floor(w * scale);
-    const displayH = Math.floor(h * scale);
-
-    canvas.style.width = `${displayW}px`;
-    canvas.style.height = `${displayH}px`;
+    canvas.style.width = `${box.w}px`;
+    canvas.style.height = `${box.h}px`;
+    applyCanvasFiltering(canvas);
 }
 
 function exitCanvasFullscreen() {
@@ -63,7 +83,6 @@ function exitCanvasFullscreen() {
     if (canvas) {
         canvas.style.width = '';
         canvas.style.height = '';
-        canvas.removeEventListener('click', fullscreenCanvasClickHandler);
     }
 
     window.removeEventListener('resize', fullscreenResizeHandler);
@@ -71,7 +90,6 @@ function exitCanvasFullscreen() {
 
     fullscreenResizeHandler = null;
     fullscreenKeydownHandler = null;
-    fullscreenCanvasClickHandler = null;
 
     // Recalculate normal sizing
     updateCanvasSize();
@@ -94,9 +112,6 @@ function enterCanvasFullscreen() {
         }
     };
     document.addEventListener('keydown', fullscreenKeydownHandler);
-
-    fullscreenCanvasClickHandler = () => exitCanvasFullscreen();
-    canvas.addEventListener('click', fullscreenCanvasClickHandler);
 }
 
 // Collapsible panels and scaling handlers
@@ -107,6 +122,18 @@ document.addEventListener('DOMContentLoaded', () => {
             enterCanvasFullscreen();
         });
     });
+
+    // One click is easy to hit while playing. Double-click toggles fullscreen.
+    const fullscreenCanvas = getGameCanvas();
+    if (fullscreenCanvas) {
+        fullscreenCanvas.addEventListener('dblclick', () => {
+            if (isCanvasFullscreen) {
+                exitCanvasFullscreen();
+            } else {
+                enterCanvasFullscreen();
+            }
+        });
+    }
 
     document.querySelectorAll('[data-panel-toggle]').forEach((header) => {
         header.addEventListener('click', (e) => {

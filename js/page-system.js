@@ -15,6 +15,8 @@
             features: { tas: true, debugger: true, spriteEditor: true },
             scripts: [
                 'js/nes/core.js',
+                'js/shared/timeStretch.js',
+                'js/shared/stretchPlayback.js',
                 'js/nes/apu.js',
                 'js/nes/app.js'
             ]
@@ -29,6 +31,8 @@
             features: { tas: true, debugger: true, spriteEditor: true },
             scripts: [
                 'js/snes/core.js',
+                'js/shared/timeStretch.js',
+                'js/shared/stretchPlayback.js',
                 'js/snes/apu.js',
                 'js/snes/app.js'
             ]
@@ -43,6 +47,9 @@
             features: { tas: true, debugger: true, spriteEditor: true },
             scripts: [
                 'js/md/genesis.js',
+                'js/shared/timeStretch.js',
+                'js/shared/stretchPlayback.js',
+                'js/md/apu.js',
                 'js/md/app.js'
             ]
         },
@@ -55,11 +62,15 @@
             romAccept: '.cue,.bin,.img,.iso,.chd,.pbp,.exe,.ccd,.mds,.m3u',
             multiple: true,
             // No TAS movie format, no CDL buffer, and the CHR viewer does not read PSX VRAM.
-            features: { tas: false, debugger: false, spriteEditor: false },
+            // Memory cards are per game and live in the right column.
+            features: { tas: false, debugger: false, spriteEditor: false, memcards: true },
             scripts: [
                 'js/psx/core.js',
+                'js/shared/timeStretch.js',
+                'js/shared/stretchPlayback.js',
                 'js/psx/apu.js',
                 'js/psx/ram.js',
+                'js/psx/memcards.js',
                 'js/psx/app.js'
             ]
         }
@@ -137,7 +148,8 @@
         const featurePanels = [
             ['tasPanel', !!features.tas],
             ['debuggerPanel', !!features.debugger],
-            ['spritePanel', !!features.spriteEditor]
+            ['spritePanel', !!features.spriteEditor],
+            ['memcardPanel', !!features.memcards]
         ];
         featurePanels.forEach(([id, visible]) => {
             const panel = document.getElementById(id);

@@ -14,6 +14,7 @@
 #include "sa1.h"
 
 #include <stdio.h>
+#include <string.h>
 #include <sys/time.h>
 
 // Add these near the top of your file, right after your #include statements:
@@ -26,15 +27,43 @@ int joyPadInput = 0;
 int joyPadInput2 = 0;
 bool runGameFlag = false;
 unsigned char *rgba8ScreenBuffer = NULL;
-float *f32soundBuffer = NULL;
 unsigned int sramDestSize;
 unsigned char *sramDest;
 int16_t *mixSamplesBuffer = NULL;
 unsigned int mixSamplesCount = 0;
-int16_t *outToExternalBuffer = NULL;
-unsigned int outToExternalBufferSamplePos = 2048;
-unsigned int soundBufferOutPos = 0;
-unsigned int soundBufferStuckCount = 0;
+
+/* One device period at 1000% is 20480 frames. Drop the oldest only past that. */
+#define SNES_AUDIO_RING 65536
+#define SNES_AUDIO_PULL 2048
+static int16_t snes_audio_ring[SNES_AUDIO_RING * 2];
+static unsigned snes_audio_r;
+static unsigned snes_audio_w;
+static unsigned snes_audio_count;
+static float snes_audio_out[SNES_AUDIO_PULL * 2];
+
+static void snes_audio_push(int16_t left, int16_t right) {
+    if (snes_audio_count == SNES_AUDIO_RING) {
+        snes_audio_r = (snes_audio_r + 1) % SNES_AUDIO_RING;
+        snes_audio_count--;
+    }
+    snes_audio_ring[snes_audio_w * 2] = left;
+    snes_audio_ring[snes_audio_w * 2 + 1] = right;
+    snes_audio_w = (snes_audio_w + 1) % SNES_AUDIO_RING;
+    snes_audio_count++;
+}
+
+static void snes_audio_write(const int16_t *interleaved, unsigned frames) {
+    unsigned i;
+    for (i = 0; i < frames; i++)
+        snes_audio_push(interleaved[i * 2], interleaved[i * 2 + 1]);
+}
+
+static void snes_audio_clear(void) {
+    snes_audio_r = 0;
+    snes_audio_w = 0;
+    snes_audio_count = 0;
+    memset(snes_audio_out, 0, sizeof(snes_audio_out));
+}
 // CDL update
 uint32_t g_last_rom_read_offset = 0;
 bool g_last_read_was_rom = false;
@@ -87,7 +116,6 @@ void my_free(unsigned char *ptr){
 void S9xSoundCallback(void){
     //printf("outToExternalBufferSamplePos = %d\n", outToExternalBufferSamplePos);
     S9xFinalizeSamples();
-    if(!outToExternalBuffer)outToExternalBuffer = (int16_t*)calloc(4096 * 2, sizeof(int16_t));
     unsigned int available_samples = S9xGetSampleCount() / 2;
     if(available_samples > mixSamplesCount){
         mixSamplesCount = available_samples;
@@ -95,21 +123,10 @@ void S9xSoundCallback(void){
         mixSamplesBuffer = (int16_t*)calloc(mixSamplesCount * 2, sizeof(int16_t));
     }
     S9xMixSamples(mixSamplesBuffer, available_samples * 2);
-    unsigned int nextPos = (outToExternalBufferSamplePos + available_samples) % 4096;
-    if(soundBufferOutPos >= 2048){
-        if(outToExternalBufferSamplePos <= 2048 && nextPos >= 2048)return;
-    }else{
-        if(outToExternalBufferSamplePos > 2048 && nextPos <= 2048)return;
-    }
-    for(unsigned int i = 0;i < available_samples * 2; i++){
-        outToExternalBuffer[(outToExternalBufferSamplePos * 2 + i) % 8192] = mixSamplesBuffer[i];
-    }
-    outToExternalBufferSamplePos = (outToExternalBufferSamplePos + available_samples) % 4096;
+    snes_audio_write(mixSamplesBuffer, available_samples);
 }
 #else
 void S9xSoundCallback(void){
-    //printf("outToExternalBufferSamplePos = %d\n", outToExternalBufferSamplePos);
-    if(!outToExternalBuffer)outToExternalBuffer = (int16_t*)calloc(4096 * 2, sizeof(int16_t));
     unsigned int available_samples = 600;
     if(available_samples > mixSamplesCount){
         mixSamplesCount = available_samples;
@@ -117,16 +134,7 @@ void S9xSoundCallback(void){
         mixSamplesBuffer = (int16_t*)calloc(mixSamplesCount * 2, sizeof(int16_t));
     }
     S9xMixSamples(mixSamplesBuffer, available_samples * 2);
-    unsigned int nextPos = (outToExternalBufferSamplePos + available_samples) % 4096;
-    if(soundBufferOutPos >= 2048){
-        if(outToExternalBufferSamplePos <= 2048 && nextPos >= 2048)return;
-    }else{
-        if(outToExternalBufferSamplePos > 2048 && nextPos <= 2048)return;
-    }
-    for(unsigned int i = 0;i < available_samples * 2; i++){
-        outToExternalBuffer[(outToExternalBufferSamplePos * 2 + i) % 8192] = mixSamplesBuffer[i];
-    }
-    outToExternalBufferSamplePos = (outToExternalBufferSamplePos + available_samples) % 4096;
+    snes_audio_write(mixSamplesBuffer, available_samples);
 }
 #endif
 
@@ -293,37 +301,59 @@ float *getSoundBuffer(){
     return f32soundBuffer;
 }*/
 
-void resetSoundBuffer(){
-    soundBufferOutPos = 0;
-    outToExternalBufferSamplePos = 0;
-    memset(outToExternalBuffer, 0, 4096 * 2 * sizeof(int16_t));
-    return;
+void resetSoundBuffer(void){
+    snes_audio_clear();
+}
+
+/* 100% path. A short queue returns the previous block instead of a silence gap. */
+EMSCRIPTEN_KEEPALIVE
+float *get_audio_buffer_ptr(void){
+    unsigned i;
+    if (snes_audio_count < SNES_AUDIO_PULL)
+        return snes_audio_out;
+    for (i = 0; i < SNES_AUDIO_PULL; i++) {
+        snes_audio_out[i] = snes_audio_ring[snes_audio_r * 2] / 32768.f;
+        snes_audio_out[SNES_AUDIO_PULL + i] = snes_audio_ring[snes_audio_r * 2 + 1] / 32768.f;
+        snes_audio_r = (snes_audio_r + 1) % SNES_AUDIO_RING;
+        snes_audio_count--;
+    }
+    return snes_audio_out;
 }
 
 EMSCRIPTEN_KEEPALIVE
-float *get_audio_buffer_ptr(void){
-    if(soundBufferStuckCount >= 5){//応急処置
-        printf("soundbuffer stuck!!\n");
-        printf("outToExternalBufferSamplePos = %d\n", outToExternalBufferSamplePos);
-        printf("soundBufferOutPos = %d\n", soundBufferOutPos);
-        soundBufferStuckCount = 0;
-        resetSoundBuffer();
+int get_audio_queued(void) {
+    return (int)snes_audio_count;
+}
+
+EMSCRIPTEN_KEEPALIVE
+void clear_audio_queue(void) {
+    snes_audio_clear();
+}
+
+/* Planar: left[0..n), right[PULL..PULL+n). Short reads are padded with silence. */
+EMSCRIPTEN_KEEPALIVE
+float *fill_audio_buffer(int frames) {
+    int i;
+    float left = 0.f;
+    float right = 0.f;
+    if (frames > SNES_AUDIO_PULL)
+        frames = SNES_AUDIO_PULL;
+    if (frames < 0)
+        frames = 0;
+    for (i = 0; i < frames; i++) {
+        if (snes_audio_count) {
+            left = snes_audio_ring[snes_audio_r * 2] / 32768.f;
+            right = snes_audio_ring[snes_audio_r * 2 + 1] / 32768.f;
+            snes_audio_r = (snes_audio_r + 1) % SNES_AUDIO_RING;
+            snes_audio_count--;
+        } else {
+            left = 0.f;
+            right = 0.f;
+        }
+        snes_audio_out[i] = left;
+        snes_audio_out[SNES_AUDIO_PULL + i] = right;
     }
-    soundBufferStuckCount++;
-    //printf("soundBufferOutPos = %d\n", soundBufferOutPos);
-    if(!outToExternalBuffer)outToExternalBuffer = (int16_t*)calloc(4096 * 2, sizeof(int16_t));
-    if(!f32soundBuffer)f32soundBuffer = (float*)calloc(2048 * 2, sizeof(float));
-    if(soundBufferOutPos < 2048){
-        if(outToExternalBufferSamplePos < 2048)return f32soundBuffer;//getSoundBufferが呼ばれすぎてS9xSoundCallbackによって生成された音声データに追いついた
-    }else{
-        if(outToExternalBufferSamplePos >= 2048)return f32soundBuffer;//getSoundBufferが呼ばれすぎてS9xSoundCallbackによって生成された音声データに追いついた
-    }
-    for(unsigned int i = 0;i < 2048;i++){
-        for(unsigned int j = 0;j < 2;j++)f32soundBuffer[j * 2048 + i] = outToExternalBuffer[(soundBufferOutPos * 2 + i * 2 + j) % 8192] / ((float)(0x8000));
-    }
-    soundBufferOutPos = (soundBufferOutPos + 2048) % 4096;
-    soundBufferStuckCount = 0;
-    return f32soundBuffer;
+    return snes_audio_out;
 }
 
 /* Legacy alias kept so older JS glue can still resolve the old export name. */

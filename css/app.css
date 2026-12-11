@@ -113,7 +113,7 @@ body.canvas-fullscreen .row > .col-12.col-lg-6:first-child > .d-inline-block {
 body.canvas-fullscreen #gameCanvas {
     border: none;
     border-radius: 0;
-    cursor: pointer;
+    cursor: default;
     margin: 0 !important;
 }
 

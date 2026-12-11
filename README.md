@@ -11,7 +11,7 @@ A web-based retro gaming suite running NES, SNES, Sega Genesis/Mega Drive, and P
 
 - **WebAssembly Power**: Emulation cores compiled to WASM for native-like performance directly in modern browsers.
 - **Vanilla JavaScript Frontend**: Clean, bundler-less frontend implementation using responsive Bootstrap 5 styling.
-- **IndexedDB ROM Library**: Save and manage your retro game collection locally within your browser.
+- **Game library**: With PHP, ROMs in `games/nes`, `games/snes`, `games/sega`, and `games/psx` show up in the library and are not copied into IndexedDB. `games/library.php` keeps their titles in `games/manifest.json` and reads a header again only when a file is added, removed, or replaced. SNES, Genesis, and PlayStation titles come from the ROM when the header has a name (a PlayStation product code such as `SLUS_00447` is skipped). A ROM dropped into the browser is stored in IndexedDB only when that file is not already in `games/`. Save states, screenshots, and memory cards stay in IndexedDB after a ROM is removed.
 
   ![IndexedDB ROM Library](docs/game-library.png)
   *Local ROM library interface for uploading, organizing, and launching games.*
@@ -156,7 +156,7 @@ To use PAR-style RAM/ROM patches today, enter them as hex:
 | **Genesis / Mega Drive** | `index.html?system=md` | `md` | Genesis Plus GX (WASM) |
 | **PlayStation** | `index.html?system=psx` | `psx` | PCSX ReARMed (WASM) + OpenBIOS |
 
-NES, SNES, and Genesis share the dashboard shell (library, save states, TAS piano roll, Debugger / CDL, and Sprite Editor). Those three panels stay hidden on PlayStation. PlayStation uses the same shell for library, input, save states, and live main-RAM reads. See [docs/psx.md](docs/psx.md).
+NES, SNES, and Genesis share the dashboard shell (library, save states, TAS piano roll, Debugger / CDL, and Sprite Editor). Those three panels stay hidden on PlayStation. PlayStation uses the same shell for library, input, save states, live main-RAM reads, and per-game memory cards. See [docs/psx.md](docs/psx.md).
 
 ---
 
@@ -182,11 +182,11 @@ Compile the source code of the emulators into WebAssembly binary files:
 Serve the static dashboard with any static file server (examples):
 
 ```bash
-# Python
-python3 -m http.server 8080
-
-# Or PHP (still works for static files)
+# PHP lists ROMs placed in games/{nes,snes,sega,psx}
 php -S localhost:8080
+
+# A static server still runs the emulators. The library then uses IndexedDB only.
+python3 -m http.server 8080
 ```
 
 Access the dashboard pages in your browser:

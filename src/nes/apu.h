@@ -23,6 +23,10 @@ static const uint8_t NES_LENGTH_TABLE[32] = {
     12, 16, 24, 18, 48, 20, 96, 22, 192, 24, 72, 26, 16, 28, 32, 30
 };
 
+/* Samples live in a side queue so a larger ring does not change save-state size. */
+void nes_audio_push(float sample);
+void nes_audio_reset(void);
+
 void apu_envelope_tick(apu_t *apu) {
     // Pulse 1 Envelope
     if (apu->p1_env_start) {
@@ -257,6 +261,7 @@ void apu_init(agnes_t *agnes) {
     apu->buffer_index = 0;
     apu->cycle_accumulator = 0.0;
     apu->frame_divider = 0;
+    nes_audio_reset();
 
     // The real NES boots with specific values in some registers,
     // but zeroing them out is perfectly safe for a starter audio engine.
@@ -548,9 +553,7 @@ void apu_generate_sample(agnes_t *agnes) {
                          (tri_sample * 0.25f) + 
                          (noise_sample * 0.20f);
 
-    if (apu->buffer_index < OUT_BUFFER_SIZE) {
-        apu->audio_buffer[apu->buffer_index++] = mixed_sample;
-    }
+    nes_audio_push(mixed_sample);
 }
 
 void apu_run_for(agnes_t *agnes, int cycles) {

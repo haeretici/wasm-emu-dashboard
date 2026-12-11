@@ -120,7 +120,9 @@ const EmulatorRuntime = {
         this.canvas = canvas;
         this.ctx = canvas.getContext('2d', { alpha: false });
         if (this.ctx) {
-            this.ctx.imageSmoothingEnabled = false;
+            // PSX output is bilinear-scaled to 4:3. Other pages stay nearest-neighbor.
+            const psx = document.body && document.body.id === 'psx-container';
+            this.ctx.imageSmoothingEnabled = !!psx;
         }
 
         if (canvas.width > 0 && canvas.height > 0) {

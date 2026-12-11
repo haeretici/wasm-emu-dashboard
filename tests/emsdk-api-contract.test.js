@@ -50,10 +50,22 @@ const SHARED_CORE_EXPORTS = [
 
 /** Platform-specific exports required by current JS call sites. */
 const PLATFORM_EXTRA = {
-  md: ['get_active_palette_ptr', 'my_malloc', 'my_free'],
-  nes: ['get_emulator_instance_ptr', 'my_malloc', 'my_free', 'get_active_palette_ptr'],
-  snes: ['get_audio_buffer_ptr', 'get_active_palette_ptr', 'my_malloc', 'my_free'],
-  psx: ['my_malloc', 'my_free', 'get_system_ram_ptr', 'fill_audio_buffer', 'load_disc'],
+  md: ['get_active_palette_ptr', 'my_malloc', 'my_free', 'fill_audio_buffer', 'get_audio_queued', 'clear_audio_queue'],
+  nes: ['get_emulator_instance_ptr', 'my_malloc', 'my_free', 'get_active_palette_ptr', 'emu_clear_audio'],
+  snes: ['get_audio_buffer_ptr', 'get_active_palette_ptr', 'my_malloc', 'my_free', 'fill_audio_buffer', 'get_audio_queued', 'clear_audio_queue'],
+  psx: [
+    'my_malloc',
+    'my_free',
+    'get_system_ram_ptr',
+    'fill_audio_buffer',
+    'load_disc',
+    'get_memcard_ptr',
+    'get_memcard_size',
+    'load_memcard',
+    'format_memcard',
+    'disable_memcard',
+    'memcard_is_enabled',
+  ],
 };
 
 /** Stale pre-rename symbols that must not remain as primary call sites in JS. */
@@ -82,7 +94,12 @@ const JS_SCAN_GLOBS = [
   'js/snes/app.js',
   'js/psx/app.js',
   'js/psx/apu.js',
+  'js/shared/timeStretch.js',
+  'js/shared/stretchPlayback.js',
+  'js/nes/apu.js',
+  'js/md/apu.js',
   'js/psx/ram.js',
+  'js/psx/memcards.js',
   'js/snes/apu.js',
   'js/snes/palette.js',
   'js/savestate.js',

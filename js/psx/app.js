@@ -27,15 +27,31 @@ function psxDiscPath(name) {
 
 async function loadPsxBuffer(romBuffer) {
     const FS = gameModule.FS;
-    const path = psxDiscPath(currentRomName);
+    const romName = currentRomName || 'game.bin';
+    const path = psxDiscPath(romName);
+
+    if (window.PsxMemcards) {
+        await window.PsxMemcards.prepareForRom(romName);
+    }
+
     try { FS.mkdir('/disc'); } catch (e) { /* already present */ }
     try { FS.unlink(path); } catch (e) { /* first write */ }
     FS.writeFile(path, new Uint8Array(romBuffer));
+
+    // Snapshot after every await. The running game can still save during
+    // the IndexedDB read above, and load_disc keeps the previous card image.
+    if (window.PsxMemcards) {
+        const captured = window.PsxMemcards.captureRunningGame();
+        window.PsxMemcards.useCaptured(captured);
+    }
 
     const ok = gameModule.ccall('load_disc', 'number', ['string'], [path]);
     if (!ok) {
         console.error('PlayStation core rejected the disc. OpenBIOS is required.');
         return false;
+    }
+    if (window.PsxMemcards) {
+        window.PsxMemcards.attachAfterLoad(romName);
     }
     const label = gameModule.ccall('get_bios_label', 'string', [], []);
     console.log('PlayStation BIOS:', label);

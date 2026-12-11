@@ -83,10 +83,107 @@ function readFileToArrayBuffer(file) {
     });
 }
 
+function serverLibraryUrl() {
+    const scripts = document.getElementsByTagName('script');
+    for (const script of scripts) {
+        if (script.src && /\/js\/utils\.js(?:\?|$)/.test(script.src)) {
+            return new URL('../games/library.php', script.src).href;
+        }
+    }
+    return new URL('games/library.php', window.location.href).href;
+}
+
+let serverCatalogPromise = null;
+
+function invalidateServerGameCatalog() {
+    serverCatalogPromise = null;
+}
+
+/**
+ * ROM list from games/library.php. Null when PHP is not serving the page,
+ * so a static server keeps using IndexedDB for ROMs.
+ */
+async function fetchServerGameCatalog(force) {
+    if (force) {
+        serverCatalogPromise = null;
+    }
+    if (!serverCatalogPromise) {
+        serverCatalogPromise = loadServerGameCatalog();
+    }
+    return serverCatalogPromise;
+}
+
+async function loadServerGameCatalog() {
+    try {
+        const response = await fetch(serverLibraryUrl(), { cache: 'no-store' });
+        // A static server answers 404, or 200 with the PHP source. Either way
+        // the library keeps using IndexedDB and does not surface an error.
+        if (!response.ok) return null;
+        const text = await response.text();
+        const trimmed = text.trim();
+        if (!trimmed.startsWith('{')) return null;
+        const data = JSON.parse(trimmed);
+        if (!data || data.ok !== true || !data.games) return null;
+        return data;
+    } catch (error) {
+        return null;
+    }
+}
+
+function serverCatalogNames(catalog, systemId) {
+    const names = new Set();
+    const games = catalog?.games?.[systemId] || [];
+    for (const game of games) {
+        if (game.name) names.add(game.name);
+        for (const file of game.files || []) {
+            if (file.name) names.add(file.name);
+        }
+    }
+    return names;
+}
+
+async function serverCatalogHasRom(systemId, romName) {
+    if (!systemId || !romName) return false;
+    const catalog = await fetchServerGameCatalog(false);
+    if (!catalog) return false;
+    return serverCatalogNames(catalog, systemId).has(romName);
+}
+
+/**
+ * Drop ROM bytes that are already in games/. Save states, screenshots,
+ * cheats, and memory cards stay keyed by the same filename.
+ */
+async function forgetServerRomsInIndexedDB(catalog) {
+    if (!catalog?.games) return 0;
+
+    let removed = 0;
+    for (const [systemId, games] of Object.entries(catalog.games)) {
+        if (!games || games.length === 0) continue;
+        const names = serverCatalogNames(catalog, systemId);
+        const entries = await idbGetAllEntries('games', systemId);
+        const doomed = new Set();
+        for (const key of Object.keys(entries)) {
+            const romKey = key.startsWith('meta_') ? key.slice('meta_'.length) : key;
+            if (names.has(romKey)) doomed.add(romKey);
+        }
+        for (const romKey of doomed) {
+            await idbDelete(romKey, 'games', systemId);
+            await idbDelete(`meta_${romKey}`, 'games', systemId);
+            removed++;
+        }
+    }
+    return removed;
+}
+
 async function persistRomToLibrary(romName, romBuffer, systemId) {
     const globalConfigExists = typeof GlobalConfiguration !== 'undefined';
     const targetSystemId = systemId ?? (globalConfigExists ? GlobalConfiguration.systemId : undefined) ?? 'nes';
     const previousSystemId = globalConfigExists ? GlobalConfiguration.systemId : undefined;
+
+    if (await serverCatalogHasRom(targetSystemId, romName)) {
+        console.log(`Skipped IndexedDB copy of [${romName}]; it is already in games/.`);
+        return;
+    }
 
     try {
         if (globalConfigExists) {
@@ -196,8 +293,9 @@ function setupRomFileDropZone(element, onDropFiles, options = {}) {
 }
 
 // All object stores used across emulator pages and widgets.
-const IDB_STORES = ['savestates', 'pictures', 'games', 'gamepad_config', 'cheats_config'];
-const IDB_VERSION = 5;
+// v6 adds `memcards` (per-game PlayStation slot images).
+const IDB_STORES = ['savestates', 'pictures', 'games', 'gamepad_config', 'cheats_config', 'memcards'];
+const IDB_VERSION = 6;
 
 // Promise wrapper for initializing/opening IndexedDB
 function openDB(systemId) {

@@ -15,10 +15,13 @@
 
 #include "libretro.h"
 #include "psxcommon.h"
+#include "sio.h"
 
 #define FB_MAX_W 1024
 #define FB_MAX_H 512
-#define AUDIO_RING 16384
+/* One ScriptProcessor period at 1000%, or the 16-frame unlimited cap at a
+ * 240 Hz display, has to fit between pulls. A short ring drops samples and clicks. */
+#define AUDIO_RING 262144
 #define AUDIO_PULL 2048
 
 static enum retro_pixel_format pixfmt = RETRO_PIXEL_FORMAT_RGB565;
@@ -42,6 +45,41 @@ static size_t state_cap;
 static const char *bios_label = "none";
 
 void run_frame(void);
+
+/* Values the software core can honor that match DuckStation's defaults.
+ * The host used to leave these unset, and the core then keeps the zero
+ * init: reverb off, interpolation off, 16-bit output, interlace forced off.
+ * True color, PGXP, and internal resolution above 1x are not in this GPU. */
+static const char *duckstation_option(const char *key)
+{
+    if (!strcmp(key, "pcsx_rearmed_spu_reverb"))
+        return "enabled";
+    if (!strcmp(key, "pcsx_rearmed_spu_interpolation"))
+        return "gaussian";
+    if (!strcmp(key, "pcsx_rearmed_dithering"))
+        return "disabled";
+    if (!strcmp(key, "pcsx_rearmed_rgb32_output"))
+        return "enabled";
+    if (!strcmp(key, "pcsx_rearmed_show_overscan"))
+        return "disabled";
+    if (!strcmp(key, "pcsx_rearmed_screen_centering"))
+        return "auto";
+    if (!strcmp(key, "pcsx_rearmed_neon_interlace_enable_v2"))
+        return "auto";
+    if (!strcmp(key, "pcsx_rearmed_noxadecoding"))
+        return "enabled";
+    if (!strcmp(key, "pcsx_rearmed_nocdaudio"))
+        return "enabled";
+    if (!strcmp(key, "pcsx_rearmed_frameskip_type"))
+        return "disabled";
+    if (!strcmp(key, "pcsx_rearmed_gpu_slow_llists"))
+        return "auto";
+    if (!strcmp(key, "pcsx_rearmed_neon_enhancement_enable"))
+        return "disabled";
+    if (!strcmp(key, "pcsx_rearmed_scale_hires"))
+        return "disabled";
+    return NULL;
+}
 
 static void ensure_dir(const char *path)
 {
@@ -175,6 +213,11 @@ static bool env_cb(unsigned cmd, void *data)
             var->value = "openbios.bin";
             return true;
         }
+        /* Slot 1 stays in Mcd1Data (libretro). An empty path makes LoadMcd
+         * keep the formatted image and makes SaveMcd a no-op, so the page
+         * has to copy that RAM to IndexedDB. Slot 2 stays disabled until
+         * the page inserts a card with format_memcard or load_memcard.
+         */
         if (!strcmp(var->key, "pcsx_rearmed_memcard1")) {
             var->value = "libretro";
             return true;
@@ -190,6 +233,13 @@ static bool env_cb(unsigned cmd, void *data)
         if (!strcmp(var->key, "pcsx_rearmed_show_bios_bootlogo")) {
             var->value = "disabled";
             return true;
+        }
+        {
+            const char *value = duckstation_option(var->key);
+            if (value) {
+                var->value = value;
+                return true;
+            }
         }
         return false;
     }
@@ -396,6 +446,20 @@ float *fill_audio_buffer(int frames)
 }
 
 EMSCRIPTEN_KEEPALIVE
+int get_audio_queued(void)
+{
+    return (int)audio_count;
+}
+
+EMSCRIPTEN_KEEPALIVE
+void clear_audio_queue(void)
+{
+    audio_r = 0;
+    audio_w = 0;
+    audio_count = 0;
+}
+
+EMSCRIPTEN_KEEPALIVE
 unsigned int get_save_state_size(void)
 {
     if (!game_loaded)
@@ -439,6 +503,108 @@ void set_controller_state(int player, uint32_t button_mask, int is_pressed)
         pad_bits[player] |= button_mask;
     else
         pad_bits[player] &= ~button_mask;
+}
+
+static unsigned char *memcard_bytes(int slot)
+{
+    if (slot == 1)
+        return (unsigned char *)Mcd1Data;
+    if (slot == 2)
+        return (unsigned char *)Mcd2Data;
+    return NULL;
+}
+
+/* Same directory layout as libretro init_memcard. A card created here is
+ * the kind of blank image slot 1 already gets on boot.
+ */
+static void format_memcard_bytes(unsigned char *mcd)
+{
+    unsigned off = 0;
+    unsigned i;
+
+    memset(mcd, 0, MCD_SIZE);
+    mcd[off++] = 'M';
+    mcd[off++] = 'C';
+    off += 0x7d;
+    mcd[off++] = 0x0e;
+
+    for (i = 0; i < 15; i++) {
+        mcd[off++] = 0xa0;
+        off += 0x07;
+        mcd[off++] = 0xff;
+        mcd[off++] = 0xff;
+        off += 0x75;
+        mcd[off++] = 0xa0;
+    }
+
+    for (i = 0; i < 20; i++) {
+        mcd[off++] = 0xff;
+        mcd[off++] = 0xff;
+        mcd[off++] = 0xff;
+        mcd[off++] = 0xff;
+        off += 0x04;
+        mcd[off++] = 0xff;
+        mcd[off++] = 0xff;
+        off += 0x76;
+    }
+}
+
+static void mark_memcard_inserted(int slot)
+{
+    McdDisable[slot - 1] = 0;
+    McdFlag[slot - 1] |= 8;
+}
+
+EMSCRIPTEN_KEEPALIVE
+int get_memcard_size(void)
+{
+    return MCD_SIZE;
+}
+
+EMSCRIPTEN_KEEPALIVE
+unsigned char *get_memcard_ptr(int slot)
+{
+    return memcard_bytes(slot);
+}
+
+EMSCRIPTEN_KEEPALIVE
+int memcard_is_enabled(int slot)
+{
+    if (slot < 1 || slot > 2)
+        return 0;
+    return McdDisable[slot - 1] ? 0 : 1;
+}
+
+EMSCRIPTEN_KEEPALIVE
+int format_memcard(int slot)
+{
+    unsigned char *data = memcard_bytes(slot);
+    if (!data)
+        return 0;
+    format_memcard_bytes(data);
+    mark_memcard_inserted(slot);
+    return 1;
+}
+
+EMSCRIPTEN_KEEPALIVE
+int disable_memcard(int slot)
+{
+    /* Slot 1 is the card every game gets. Only slot 2 can be removed. */
+    if (slot != 2)
+        return 0;
+    McdDisable[1] = 1;
+    return 1;
+}
+
+EMSCRIPTEN_KEEPALIVE
+int load_memcard(int slot, const unsigned char *data, int size)
+{
+    unsigned char *dst = memcard_bytes(slot);
+    if (!dst || !data || size != MCD_SIZE)
+        return 0;
+    memcpy(dst, data, MCD_SIZE);
+    mark_memcard_inserted(slot);
+    return 1;
 }
 
 EMSCRIPTEN_KEEPALIVE

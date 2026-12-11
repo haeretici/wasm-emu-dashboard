@@ -348,6 +348,7 @@ bool agnes_restore_state(agnes_t *agnes, const agnes_state_t *state) {
         case 2: agnes->mapper.m2.agnes = agnes; break;
         case 4: agnes->mapper.m4.agnes = agnes; break;
     }
+    nes_audio_reset();
     return true;
 }
 
@@ -2575,34 +2576,55 @@ bool load_state(const unsigned char* data, unsigned int size) {
     return success;
 }
 
+/* Outside agnes_t so growing it does not change the save-state layout.
+   One ScriptProcessor period at 1000% is 20480 frames; 65536 covers that. */
+#define NES_AUDIO_CAP 65536
+static float nes_audio_samples[NES_AUDIO_CAP];
+static int nes_audio_count;
+
+void nes_audio_reset(void) {
+    nes_audio_count = 0;
+}
+
+void nes_audio_push(float sample) {
+    if (nes_audio_count >= NES_AUDIO_CAP) {
+        int drop = 2048;
+        memmove(nes_audio_samples, nes_audio_samples + drop,
+                (NES_AUDIO_CAP - drop) * sizeof(float));
+        nes_audio_count -= drop;
+    }
+    nes_audio_samples[nes_audio_count++] = sample;
+}
+
 EMSCRIPTEN_KEEPALIVE
 float* emu_get_audio_buffer(agnes_t *agnes) {
-    return agnes->apu.audio_buffer;
+    (void)agnes;
+    return nes_audio_samples;
 }
 
 EMSCRIPTEN_KEEPALIVE
 int emu_get_audio_count(agnes_t *agnes) {
-    return agnes->apu.buffer_index;
+    (void)agnes;
+    return nes_audio_count;
 }
 
 EMSCRIPTEN_KEEPALIVE
 void emu_consume_audio(agnes_t *agnes, int count) {
-    apu_t *apu = &agnes->apu;
-
-    // Safety check: Don't consume more than we have, or negative amounts
-    if (count <= 0 || count > apu->buffer_index) return;
-
-    int leftovers = apu->buffer_index - count;
-
-    // If there are leftover unread samples, slide them to the front of the buffer
+    int leftovers;
+    (void)agnes;
+    if (count <= 0 || count > nes_audio_count) return;
+    leftovers = nes_audio_count - count;
     if (leftovers > 0) {
-        memmove(apu->audio_buffer,
-                &apu->audio_buffer[count],
+        memmove(nes_audio_samples, nes_audio_samples + count,
                 leftovers * sizeof(float));
     }
+    nes_audio_count = leftovers;
+}
 
-    // Update the index to point to the end of the leftovers
-    apu->buffer_index = leftovers;
+EMSCRIPTEN_KEEPALIVE
+void emu_clear_audio(agnes_t *agnes) {
+    (void)agnes;
+    nes_audio_reset();
 }
 
 EMSCRIPTEN_KEEPALIVE

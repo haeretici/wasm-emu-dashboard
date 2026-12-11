@@ -173,8 +173,58 @@
             </section>
         </main>
 
-        <!-- Right: TAS / Debugger / CDL -->
+        <!-- Right: Memory Cards (PSX) / TAS / Debugger / CDL -->
         <aside class="editor-sidebar-right">
+            <div class="panel-section d-none" id="memcardPanel">
+                <div class="panel-section-header" data-panel-toggle="memcardPanel">
+                    <div class="header-title">
+                        <i class="fa-solid fa-sd-card"></i>
+                        <span>Memory Cards</span>
+                    </div>
+                    <div class="header-actions">
+                        <i class="fa-solid fa-chevron-down chevron"></i>
+                    </div>
+                </div>
+                <div class="panel-section-body">
+                    <div id="memcardGameLabel" class="text-xxs text-muted mb-2">Load a game to use memory cards</div>
+
+                    <div class="mb-3" data-memcard-slot="1">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="label-retro mb-0">Slot 1</span>
+                            <span class="memcard-slot-status text-xxs text-muted" data-memcard-status>No card</span>
+                        </div>
+                        <div class="memcard-drop" data-memcard-drop tabindex="0" role="button" aria-label="Import memory card into slot 1">
+                            <i class="fa-solid fa-file-import"></i>
+                            <span>Drop memory card</span>
+                        </div>
+                        <input type="file" class="d-none" data-memcard-file="1" accept=".mcr,.mcd,.srm,.gme,.mem,.vgs,.mc,application/octet-stream">
+                        <div class="d-flex gap-1 mt-1">
+                            <button type="button" class="btn btn-retro btn-retro-secondary w-100 text-xxs d-none" data-memcard-create>Create card</button>
+                            <button type="button" class="btn btn-retro btn-retro-secondary w-100 text-xxs d-none" data-memcard-download>Download</button>
+                        </div>
+                    </div>
+
+                    <div data-memcard-slot="2">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="label-retro mb-0">Slot 2</span>
+                            <span class="memcard-slot-status text-xxs text-muted" data-memcard-status>No card</span>
+                        </div>
+                        <div class="memcard-drop" data-memcard-drop tabindex="0" role="button" aria-label="Import memory card into slot 2">
+                            <i class="fa-solid fa-file-import"></i>
+                            <span>Drop memory card</span>
+                        </div>
+                        <input type="file" class="d-none" data-memcard-file="2" accept=".mcr,.mcd,.srm,.gme,.mem,.vgs,.mc,application/octet-stream">
+                        <div class="d-flex gap-1 mt-1">
+                            <button type="button" class="btn btn-retro btn-retro-secondary w-100 text-xxs d-none" data-memcard-create>Create card</button>
+                            <button type="button" class="btn btn-retro btn-retro-secondary w-100 text-xxs d-none" data-memcard-download>Download</button>
+                            <button type="button" class="btn btn-retro btn-retro-secondary w-100 text-xxs d-none" data-memcard-remove>Remove</button>
+                        </div>
+                    </div>
+
+                    <div class="text-xxs text-muted mt-2">Slot 1 is created the first time a game runs. Drop a card to replace either slot. Cards stay with that game.</div>
+                </div>
+            </div>
+
             <div class="panel-section" id="tasPanel">
                 <div class="panel-section-header" data-panel-toggle="tasPanel">
                     <div class="header-title">

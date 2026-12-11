@@ -69,6 +69,38 @@ static uint8 brm_format[0x40] =
 
 static short soundframe[SOUND_SAMPLES_SIZE];
 
+#ifdef __EMSCRIPTEN__
+/* SDL's callback drops or zeroes this stream when the frame rate leaves 100%.
+   The page stretches it instead. One device period at 1000% is 20480 frames. */
+#define MD_AUDIO_RING 65536
+#define MD_AUDIO_PULL 2048
+static short md_audio_ring[MD_AUDIO_RING * 2];
+static unsigned md_audio_r;
+static unsigned md_audio_w;
+static unsigned md_audio_count;
+static float md_audio_out[MD_AUDIO_PULL * 2];
+
+static void md_audio_push(short left, short right)
+{
+  if (md_audio_count == MD_AUDIO_RING) {
+    md_audio_r = (md_audio_r + 1) % MD_AUDIO_RING;
+    md_audio_count--;
+  }
+  md_audio_ring[md_audio_w * 2] = left;
+  md_audio_ring[md_audio_w * 2 + 1] = right;
+  md_audio_w = (md_audio_w + 1) % MD_AUDIO_RING;
+  md_audio_count++;
+}
+
+static void md_audio_clear(void)
+{
+  md_audio_r = 0;
+  md_audio_w = 0;
+  md_audio_count = 0;
+  memset(md_audio_out, 0, sizeof(md_audio_out));
+}
+#endif
+
 static void sdl_sound_callback(void *userdata, Uint8 *stream, int len)
 {
   if(sdl_sound.current_emulated_samples < len) {
@@ -91,6 +123,11 @@ static int sdl_sound_init(void)
 {
   int n;
   SDL_AudioSpec as_desired;
+
+#ifdef __EMSCRIPTEN__
+  /* The browser page owns playback so the SDL callback cannot drop samples. */
+  return 1;
+#endif
 
   if(SDL_Init(SDL_INIT_AUDIO) < 0) {
     MessageBox(NULL, "SDL Audio initialization failed", "Error", 0);
@@ -129,6 +166,16 @@ static void sdl_sound_update(int enabled)
     size = SOUND_SAMPLES_SIZE;
   }
 
+#ifdef __EMSCRIPTEN__
+  if (enabled && size > 0) {
+    int frames = size / 2;
+    int i;
+    for (i = 0; i < frames; i++)
+      md_audio_push(soundframe[i * 2], soundframe[i * 2 + 1]);
+  }
+  return;
+#endif
+
   if (enabled && sdl_sound.buffer)
   {
     int i;
@@ -157,6 +204,9 @@ static void sdl_sound_update(int enabled)
 
 static void sdl_sound_clear_buffer(void)
 {
+#ifdef __EMSCRIPTEN__
+  md_audio_clear();
+#endif
   if (!sdl_sound.buffer) return;
 
   SDL_LockAudio();
@@ -167,6 +217,11 @@ static void sdl_sound_clear_buffer(void)
 
 static void sdl_sound_close(void)
 {
+#ifdef __EMSCRIPTEN__
+  md_audio_clear();
+  sdl_audio_playback_enabled = 0;
+  return;
+#endif
   SDL_PauseAudio(1);
   SDL_CloseAudio();
   if (sdl_sound.buffer)
@@ -1047,9 +1102,8 @@ int main (int argc, char **argv) {
     if(use_sound) {
         CONSOLE_LOG("Initializing SDL audio playback state.");
         sdl_audio_playback_enabled = 1;
+#ifndef __EMSCRIPTEN__
         SDL_PauseAudio(0);
-#ifdef __EMSCRIPTEN__
-        notify_sdl_audio_ready();
 #endif
     }
 
@@ -1073,6 +1127,45 @@ int init_emulator(uint8_t *rom_data, size_t rom_size, int sample_rate) {
     char *args[] = {"md", "rom.bin"};
     main(2, args);
     return 1;
+}
+
+EMSCRIPTEN_KEEPALIVE
+int get_audio_queued(void)
+{
+  return (int)md_audio_count;
+}
+
+EMSCRIPTEN_KEEPALIVE
+void clear_audio_queue(void)
+{
+  md_audio_clear();
+}
+
+/* Planar: left[0..n), right[PULL..PULL+n). Short reads are padded with silence. */
+EMSCRIPTEN_KEEPALIVE
+float *fill_audio_buffer(int frames)
+{
+  int i;
+  float left = 0.f;
+  float right = 0.f;
+  if (frames > MD_AUDIO_PULL)
+    frames = MD_AUDIO_PULL;
+  if (frames < 0)
+    frames = 0;
+  for (i = 0; i < frames; i++) {
+    if (md_audio_count) {
+      left = md_audio_ring[md_audio_r * 2] / 32768.f;
+      right = md_audio_ring[md_audio_r * 2 + 1] / 32768.f;
+      md_audio_r = (md_audio_r + 1) % MD_AUDIO_RING;
+      md_audio_count--;
+    } else {
+      left = 0.f;
+      right = 0.f;
+    }
+    md_audio_out[i] = left;
+    md_audio_out[MD_AUDIO_PULL + i] = right;
+  }
+  return md_audio_out;
 }
 
 EMSCRIPTEN_KEEPALIVE
