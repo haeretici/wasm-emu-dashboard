@@ -349,6 +349,28 @@ async function loadState() {
     }
 }
 
+async function eraseCurrentGameSaveStates() {
+    const romName = getCurrentRomName();
+    if (!romName) {
+        alert("Load a game before erasing its save states.");
+        return;
+    }
+
+    if (!confirm(`Erase every save state for [${romName}]?`)) return;
+
+    try {
+        for (let slot = 0; slot < MAX_SLOTS; slot++) {
+            await idbDelete(savestateSlotKey(romName, slot));
+        }
+        await idbDelete(savestateMetaKey(romName));
+        console.log(`Erased save states for [${romName}].`);
+        await refreshSaveStateSlotUi();
+    } catch (e) {
+        console.error("Failed to erase save states.", e);
+        alert("Failed to erase save states.");
+    }
+}
+
 async function updateLoadButtonState() {
     if (getCurrentRomName() && typeof updateInputProfile === 'function') {
         await updateInputProfile(currentRomName);

@@ -437,6 +437,20 @@ function cheatHostWindow(gameModule) {
 }
 
 /**
+ * Plain copy of the active cheat list for TAS export. The movie must carry
+ * the codes that shaped the recording; a replay without them can take a
+ * different branch (e.g. a forced battle never being forced).
+ */
+function cheatExportList(list) {
+    const source = Array.isArray(list) ? list : [];
+    return source.map((cheat) => ({
+        description: String(cheat && cheat.description ? cheat.description : ''),
+        code: String(cheat && cheat.code ? cheat.code : ''),
+        enabled: !!(cheat && cheat.enabled)
+    }));
+}
+
+/**
  * Apply an array of cheat objects { code, enabled } to a WASM module.
  * @returns {{ applied: number, failed: number, unsupported: boolean }}
  */
@@ -464,6 +478,8 @@ function applyPsxCheatList(gameModule, list) {
 
 function applyCheatListToModule(gameModule, cheats, systemId) {
     const list = Array.isArray(cheats) ? cheats : [];
+    // Keep the source list for TAS export even when the core has no cheat API.
+    if (gameModule) cheatHostWindow(gameModule).__activeCheatList = cheatExportList(list);
     if (systemId === 'psx') return applyPsxCheatList(gameModule, list);
 
     if (!gameModule) {
@@ -517,6 +533,7 @@ async function applyStoredCheatsForCurrentGame() {
         const data = await idbGet(key, CHEATS_STORE_NAME, systemId);
         const cheats = Array.isArray(data) ? data : [];
         if (cheats.length === 0) {
+            window.__activeCheatList = [];
             if (systemId === 'psx') window.__psxCheatGroups = [];
             else if (typeof window.gameModule._clear_cheats === 'function') window.gameModule._clear_cheats();
             return;

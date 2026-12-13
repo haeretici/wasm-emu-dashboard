@@ -257,6 +257,7 @@ const EmulatorRuntime = {
         // Other speeds poke inside SpeedDriver, once per emulated frame.
         if (window.GlobalConfiguration?.systemId === 'psx'
             && !(window.SpeedDriver && window.SpeedDriver.active)
+            && !(window.TASEngine && window.TASEngine._cheatFrame)
             && typeof window.applyActivePsxCheats === 'function') {
             window.applyActivePsxCheats();
         }

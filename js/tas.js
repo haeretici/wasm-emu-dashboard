@@ -34,7 +34,11 @@ const TAS_BUTTON_KEY_MAP = {
     up: 'u', down: 'd', left: 'l', right: 'r',
     a: 'a', b: 'b', start: 's', select: 't',
     x: 'x', y: 'y', l: 'l1', r: 'r1',
-    c: 'c', z: 'z', mode: 't'
+    c: 'c', z: 'z', mode: 't',
+    // PlayStation face and shoulder buttons keep their names: the exported
+    // input log is replayed by tools that have no piano-roll column legend.
+    cross: 'cross', circle: 'circle', square: 'square', triangle: 'triangle',
+    l1: 'l1', l2: 'l2', r1: 'r1', r2: 'r2'
 };
 
 /** Encode binary for JSON export (chunked to avoid apply() stack limits). */
@@ -65,6 +69,16 @@ const TAS_SNAPSHOT_SETTINGS_KEY = 'tas_snapshot_settings_v1';
 const TAS_SNAPSHOT_SETTINGS_STORE = 'savestates';
 const TAS_SNAPSHOT_SETTINGS_VERSION = 1;
 
+/**
+ * Per-system snapshot defaults from PageSystemConfig (`tasDefaults`).
+ * A PlayStation state is 4.45 MB, so that page keeps a smaller pool than the
+ * 8/16-bit cores and checkpoints less often.
+ */
+function tasSnapshotDefaults() {
+    const defaults = window.PageSystemConfig && window.PageSystemConfig.tasDefaults;
+    return defaults || {};
+}
+
 window.TASEngine = {
     // Current TAS state
     inputs: [],             // Array of TASInputFrame objects
@@ -75,6 +89,8 @@ window.TASEngine = {
     isLiveRecording: false,
     // True while scrubbing: replay the log instead of live held keys
     _seeking: false,
+    // True while stepFrame owns a PSX frame after applying cheats.
+    _cheatFrame: false,
 
     // In-memory savestate cache (frameNumber -> { state, screen })
     stateCache: new Map(),
@@ -565,6 +581,21 @@ window.TASEngine = {
                 const key = this.mapButtonIdToKey(btn);
                 window.gameModule._set_controller_state(0, mdButtons[btn], !!frameInput[key] ? 1 : 0);
             }
+        } else if (systemId === 'psx') {
+            // pad_bits are libretro joypad ids (on_input in src/psx/frontend/main.c)
+            // and load_state does not restore them. Replace the whole pad so stale
+            // bits from the checkpoint or from a held key cannot leak into a frame.
+            const psxButtons = window.SystemButtonMaps?.psx?.buttons;
+            if (!psxButtons || typeof window.gameModule._set_controller_state !== 'function') return;
+
+            let bitmask = 0;
+            for (let i = 0; i < psxButtons.length; i++) {
+                const def = psxButtons[i];
+                const key = this.mapButtonIdToKey(def.id);
+                if (key && frameInput[key]) bitmask |= def.mask;
+            }
+            window.gameModule._set_controller_state(0, 0xFFFF, 0);
+            if (bitmask) window.gameModule._set_controller_state(0, bitmask, 1);
         }
     },
 
@@ -631,8 +662,20 @@ window.TASEngine = {
             console.error("[TAS] _run_frame missing for system:", systemId);
             return;
         }
-        window.gameModule._run_frame();
-        if (!silent) this.renderCurrentScreen();
+
+        // Free-run applies PSX cheats before each frame. TAS must do the same,
+        // or a forced battle record can be overwritten by the field tick before
+        // the encounter commit reads it. paintScreen skips its own pass while
+        // _cheatFrame is set so add/subtract cheats are not applied twice.
+        const applyCheats = systemId === 'psx' && typeof window.applyActivePsxCheats === 'function';
+        this._cheatFrame = applyCheats;
+        try {
+            if (applyCheats) window.applyActivePsxCheats();
+            window.gameModule._run_frame();
+            if (!silent) this.renderCurrentScreen();
+        } finally {
+            this._cheatFrame = false;
+        }
 
         // Advance to start of next frame, then optionally cache that start state.
         this.currentFrame++;
@@ -995,8 +1038,11 @@ window.TASEngine = {
     /**
      * Load interval / max-keep from IndexedDB (per-system DB) and apply in memory.
      * Checkpoint blobs are NOT stored in IDB — only these two numbers.
+     * Page defaults land first so a fresh PSX profile never allocates the
+     * 8/16-bit pool of 80 x 4.45 MB states.
      */
     async loadSnapshotSettings() {
+        this.setSnapshotSettings(tasSnapshotDefaults());
         if (typeof idbGet !== 'function') return false;
         try {
             const data = await idbGet(TAS_SNAPSHOT_SETTINGS_KEY, TAS_SNAPSHOT_SETTINGS_STORE);
@@ -1222,16 +1268,35 @@ window.TASEngine = {
             this.currentFrame = 0;
 
             // Prefer restoring the exported frame-0 savestate (may be mid-game anchor).
-            // Fall back to hard reset only when no snapshot was provided (legacy files).
+            // Fall back to a hard reset only when no snapshot was provided (legacy files).
+            // PSX reset is deferred to the next retro_run (reset_pending in the core),
+            // so cacheState(0) there would capture the old timeline; pin the live core
+            // instead. A freshly loaded patched disc is the same post-boot point.
             if (this.stateCache.has(0) && this.loadCachedState(0)) {
                 this.currentFrame = 0;
                 this.ensureEmulatorPaused();
-            } else if (typeof window.resetEmulator === 'function') {
+            } else if (typeof window.resetEmulator === 'function'
+                && window.GlobalConfiguration?.systemId !== 'psx') {
                 window.resetEmulator();
                 this.cacheState(0);
                 this.renderCurrentScreen();
             } else {
                 this.ensureFrame0Cache();
+                this.ensureEmulatorPaused();
+                this.renderCurrentScreen();
+            }
+
+            // Re-apply the recorded cheats after the frame-0 state restore so a
+            // patch test gets the same forced encounter / stats the movie used.
+            if (Array.isArray(run.cheats) && run.cheats.length
+                && typeof window.applyCheatListToModule === 'function'
+                && window.gameModule) {
+                const result = window.applyCheatListToModule(window.gameModule, run.cheats, run.systemId);
+                if (result && result.unsupported) {
+                    console.warn("[TAS] Movie has cheats, but this core has no cheat API.");
+                } else if (result) {
+                    console.log(`[TAS] Re-applied movie cheats: ${result.applied} active, ${result.failed} invalid`);
+                }
             }
 
             console.log(
@@ -1246,27 +1311,38 @@ window.TASEngine = {
         }
     },
 
-    exportJSON() {
-        const systemId = window.GlobalConfiguration?.systemId || "unknown";
-
+    /**
+     * Build the exported movie object.
+     * @param {boolean} includeSnapshots
+     *   true: pin the frame-0 savestate (exact origin, including mid-game anchors).
+     *   false: inputs only; import pins the freshly loaded core, so a patched
+     *   disc boots before the log instead of replaying pre-patch RAM.
+     */
+    buildExportRun(includeSnapshots) {
         // Only frame 0: enough to restore the movie origin so import can play the log.
         // Intermediate green zones are rebuilt during playback / scrub as needed.
         const snapshots = [];
-        if (this.stateCache.has(0)) {
+        if (includeSnapshots && this.stateCache.has(0)) {
             const serialized = this.serializeSnapshotEntry(0, this.stateCache.get(0));
             if (serialized) snapshots.push(serialized);
         }
 
-        const run = {
-            systemId: systemId,
+        return {
+            systemId: window.GlobalConfiguration?.systemId || "unknown",
             romName: window.currentRomName || "unknown",
+            anchor: includeSnapshots ? "frame0" : "boot",
             totalFrames: this.inputs.length,
             cacheInterval: this.cacheInterval,
             maxCacheEntries: this.maxCacheEntries,
+            // Codes that shaped the recording. An AI replay without these can
+            // miss the branch the movie was recorded to exercise.
+            cheats: Array.isArray(window.__activeCheatList) ? window.__activeCheatList : [],
             inputs: this.inputs,
             snapshots: snapshots
         };
+    },
 
+    downloadRunJSON(run, suffix) {
         const jsonString = JSON.stringify(run, null, 2);
         const blob = new Blob([jsonString], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
@@ -1277,13 +1353,28 @@ window.TASEngine = {
         const dotIdx = romBaseName.lastIndexOf('.');
         if (dotIdx !== -1) romBaseName = romBaseName.substring(0, dotIdx);
 
-        a.download = `${romBaseName}_tas.json`;
+        a.download = `${romBaseName}_tas${suffix}.json`;
         a.click();
         URL.revokeObjectURL(url);
+    },
+
+    exportJSON() {
+        const run = this.buildExportRun(true);
+        this.downloadRunJSON(run, '');
         console.log(
             `[TAS] Exported run to JSON (${this.inputs.length} frames` +
-            (snapshots.length ? ', frame-0 snapshot' : ', no snapshot') + ').'
+            (run.snapshots.length ? ', frame-0 snapshot' : ', no snapshot') + ').'
         );
+    },
+
+    /**
+     * Inputs only. The file is small and the import path pins the freshly
+     * loaded core, so a patched disc boots before the log runs.
+     */
+    exportActionsJSON() {
+        const run = this.buildExportRun(false);
+        this.downloadRunJSON(run, '_actions');
+        console.log(`[TAS] Exported actions only (${this.inputs.length} frames, boot anchor).`);
     }
 };
 
@@ -1297,6 +1388,7 @@ window.TASEngineUI = {
     stepBtn: null,
     importBtn: null,
     exportBtn: null,
+    exportActionsBtn: null,
     slider: null,
     display: null,
     grid: null,
@@ -1313,6 +1405,7 @@ window.TASEngineUI = {
         this.nextCpBtn = document.getElementById('btnTasNextCp');
         this.importBtn = document.getElementById('btnTasImport');
         this.exportBtn = document.getElementById('btnTasExport');
+        this.exportActionsBtn = document.getElementById('btnTasExportActions');
         this.clearBtn = document.getElementById('btnTasClear');
         this.slider = document.getElementById('tasFrameSlider');
         this.display = document.getElementById('tasFrameDisplay');
@@ -1399,7 +1492,7 @@ window.TASEngineUI = {
         return [
             this.playBtn, this.playStartBtn, this.recBtn, this.stepBtn,
             this.prevCpBtn, this.nextCpBtn,
-            this.importBtn, this.exportBtn, this.clearBtn, this.slider
+            this.importBtn, this.exportBtn, this.exportActionsBtn, this.clearBtn, this.slider
         ];
     },
 
@@ -1638,6 +1731,14 @@ window.TASEngineUI = {
         }
         if (systemId === 'md') {
             return ['Up', 'Down', 'Left', 'Right', 'A', 'B', 'C', 'X', 'Y', 'Z', 'Mode', 'Start'];
+        }
+        if (systemId === 'psx') {
+            // Libretro joypad order: d-pad, face, shoulders, then Start/Select.
+            return [
+                'Up', 'Down', 'Left', 'Right',
+                'Cross', 'Circle', 'Square', 'Triangle',
+                'L1', 'L2', 'R1', 'R2', 'Select', 'Start'
+            ];
         }
         return [];
     },

@@ -93,6 +93,25 @@ GameShark text, one instruction per line, validated only on this page. A line th
 
 Enabled cheats are applied from `js/cheats-engine.js` into main RAM. There is no `_add_cheat` on this core. Scratchpad, button jokers, and `A9` / `AA` / `AB` block writes are not accepted.
 
+## TAS playback
+
+The TAS piano roll records and replays port 1 through `set_controller_state`. Each mask is a libretro joypad id (`on_input` in `src/psx/frontend/main.c`), matching `SystemButtonMaps.psx` in `js/shared/systemButtons.js`. The whole pad is replaced on every stepped frame because `load_state` does not restore `pad_bits`.
+
+| Item | Value |
+| :--- | :--- |
+| Frame step | `_run_frame` (`retro_run`); the core main loop stays cancelled |
+| Checkpoint | `_save_state` / `_load_state`, 0x440000 bytes per state (4.45 MB) |
+| Default pool | `tasDefaults` in `js/page-system.js`: every 120 frames, 8 rotating, plus frame 0 |
+| Export | `systemId`, `romName`, `anchor`, `cheats`, `inputs`, and the frame-0 `snapshots` entry as base64 |
+| Actions-only export | Same schema with `anchor: "boot"` and no snapshots; import pins the freshly loaded core instead of resetting |
+| Cheat timing | PSX cheats are written before each stepped frame; `paintScreen` skips its own pass while TAS owns the frame |
+
+The exported `inputs` array has one object per frame. Keys are `u` `d` `l` `r` for the d-pad, `s` for Start, `t` for Select, `cross` `circle` `square` `triangle`, and `l1` `l2` `r1` `r2`. A tool that replays the movie must load the frame-0 state when `anchor` is `frame0`, or start from a freshly loaded core when it is `boot`, then for each frame set the pad bits and call `_run_frame`. When `cheats` is present, apply its enabled entries first; a replay without the forced-battle code tests a different battle.
+
+Cheats are applied before each emulated frame, matching the free-run speed driver. Applying them only after a paint lets the field tick overwrite the live record (`0x8011A690`) before the encounter commit reads it, which can drop the forced species from the movie.
+
+Use the actions-only export to test a disc patch: a frame-0 state was captured from the unpatched disc and already holds that disc's code in RAM, so replaying it would skip a pre-boot patch. Load the patched disc, import the actions file, and the log runs from that boot. Arm TAS before the disc boots (or press **Clear** after it loads) so the recorded log starts at frame 0 of a boot, and import right after loading the patched disc (reload the page if it has already been played). PSX does not use the reset import path because `retro_reset` only sets `reset_pending`, which the next `retro_run` consumes; a state captured right after the call is still the old timeline.
+
 ## Not in this slice
 
-The TAS, Debugger / CDL, and Sprite Editor panels are hidden on this page. Sprite/palette widgets are not fed from PSX VRAM. The CPU is the interpreter (no dynarec). A retail BIOS is not accepted by the host.
+The Debugger / CDL and Sprite Editor panels are hidden on this page. Sprite/palette widgets are not fed from PSX VRAM. The CPU is the interpreter (no dynarec). A retail BIOS is not accepted by the host.

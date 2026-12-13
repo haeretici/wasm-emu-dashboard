@@ -61,9 +61,12 @@
             canvasHeight: 240,
             romAccept: '.cue,.bin,.img,.iso,.chd,.pbp,.exe,.ccd,.mds,.m3u',
             multiple: true,
-            // No TAS movie format, no CDL buffer, and the CHR viewer does not read PSX VRAM.
+            // No CDL buffer, and the CHR viewer does not read PSX VRAM.
             // Memory cards are per game and live in the right column.
-            features: { tas: false, debugger: false, spriteEditor: false, memcards: true },
+            features: { tas: true, debugger: false, spriteEditor: false, memcards: true },
+            // One PCSX ReARMed state is 0x440000 bytes. Keep the rotating pool
+            // small (8 x 4.45 MB) and snapshot every 2 s at 60 fps.
+            tasDefaults: { cacheInterval: 120, maxCacheEntries: 8 },
             scripts: [
                 'js/psx/core.js',
                 'js/shared/timeStretch.js',

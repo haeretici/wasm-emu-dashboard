@@ -140,6 +140,9 @@
                             <label class="btn btn-retro btn-retro-secondary w-100 mb-0 text-xxs" for="idbImportInput">Import Save States</label>
                             <input type="file" id="idbImportInput" class="d-none" accept=".json,application/json" onchange="handleIndexedDBImport(event)">
                         </div>
+                        <div class="col-12">
+                            <button id="btnEraseIDB" class="btn btn-retro btn-retro-red w-100 text-xxs" onclick="eraseCurrentGameSaveStates()">Erase Current Game Save States</button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -284,6 +287,14 @@
                         <div class="col-3">
                             <button id="btnTasExport" class="btn btn-retro btn-retro-secondary w-100 text-xxs" onclick="TASEngine.exportJSON()" disabled>
                                 <i class="fa-solid fa-file-export"></i> Export
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-2">
+                        <div class="col-12">
+                            <button id="btnTasExportActions" class="btn btn-retro btn-retro-secondary w-100 text-xxs" onclick="TASEngine.exportActionsJSON()" title="Input log only, no savestate. Import pins the freshly loaded core, so a patched disc boots before the actions run." disabled>
+                                <i class="fa-solid fa-file-export"></i> Export actions only
                             </button>
                         </div>
                     </div>

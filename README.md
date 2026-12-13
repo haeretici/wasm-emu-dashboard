@@ -16,16 +16,16 @@ A web-based retro gaming suite running NES, SNES, Sega Genesis/Mega Drive, and P
   ![IndexedDB ROM Library](docs/game-library.png)
   *Local ROM library interface for uploading, organizing, and launching games.*
 
-- **Save States**: Integrated state saving (up to 10 slots per game) using gzip-compressed WASM memory snapshots stored in IndexedDB. A slot dropdown picks which state to load or overwrite; auto-increment (on by default, stored in `localStorage`) advances to the next slot on each save.
-- **TAS Piano Roll** (Tool-Assisted Speedrun style tools for NES, SNES, and Genesis):
+- **Save States**: Integrated state saving (up to 10 slots per game) using gzip-compressed WASM memory snapshots stored in IndexedDB. A slot dropdown picks which state to load or overwrite; auto-increment (on by default, stored in `localStorage`) advances to the next slot on each save. The IndexedDB management panel can erase every slot for the loaded game.
+- **TAS Piano Roll** (Tool-Assisted Speedrun style tools for NES, SNES, Genesis, and PlayStation):
   - **Enable TAS** is off until checked. TAS hotkeys do nothing until then, so a stray key does not step the core or take savestates.
   - **Live REC** (~60 fps) captures held controller input while the movie advances.
   - **Frame step** for frame-perfect polish; pauses live capture while REC stays armed. Default key is `F`.
   - **Play / Play from start** replays the input log with TAS-driven single-frame steps (emulator free-run stays off).
-  - **Timeline scrub** and **checkpoint navigation** (`« CP` / `» CP`) land on green-zone savestates (~every 60 frames).
+  - **Timeline scrub** and **checkpoint navigation** (`« CP` / `» CP`) land on green-zone savestates (default every 60 frames; every 120 frames on PlayStation).
   - **Rerecord workflow**: scrub or step back while REC is on → transport stays **paused** so you can aim; later checkpoints remain until you **commit overwrite** (Play, live resume, or frame-step). Then the future branch is truncated.
   - **Clear** wipes the piano roll and all TAS checkpoints and re-pins the live core as frame 0.
-  - **Import / Export** movie JSON (system id, ROM name, frame list).
+  - **Import / Export** movie JSON (system id, ROM name, active cheats, frame list, and the frame-0 savestate so a replay starts from the exact same state). **Export actions only** writes the same input log without that savestate, so an import pins the freshly loaded core and boots a patched disc before replaying.
 - **Emulation speed** (Configuration column): a DuckStation-style percent list. Normal speed defaults to **100% (Normal Speed)** and changes the frame clock immediately. **Fast forward** defaults to **300%** and **turbo** to **450%**. Hold their hotkeys to apply them. Turbo wins if both are held.
 - **Global Hotkeys** (Configuration column): one window for pause, reset, save state, load state, fast forward, turbo, and the TAS transport keys. TAS defaults are Space, Home, R, F, `[`, and `]`. The emulator actions start unbound. Assigning a key that another global action already uses, or that any system's controller profile uses, asks first. Confirming clears the other global action. Controller bindings stay.
 - **Cheats Manager** (per console):
@@ -63,7 +63,7 @@ A web-based retro gaming suite running NES, SNES, Sega Genesis/Mega Drive, and P
 | Previous checkpoint | **« CP** | `[`. Stays paused; does not discard later checkpoints. |
 | Next checkpoint | **» CP** | `]`. Jumps to the next cached green zone. |
 | Clear roll + CPs | **Clear** | Confirms first; re-pins current emulator state as frame 0. |
-| Import / Export | **Import** / **Export** | JSON movie file. |
+| Import / Export | **Import** / **Export** | JSON movie file (input log + frame-0 state + active cheats). **Export actions only** leaves the state out (boot anchor). |
 
 Change the keys from **Global Hotkeys** in the Configuration column. One key per action.
 
@@ -156,7 +156,7 @@ To use PAR-style RAM/ROM patches today, enter them as hex:
 | **Genesis / Mega Drive** | `index.html?system=md` | `md` | Genesis Plus GX (WASM) |
 | **PlayStation** | `index.html?system=psx` | `psx` | PCSX ReARMed (WASM) + OpenBIOS |
 
-NES, SNES, and Genesis share the dashboard shell (library, save states, TAS piano roll, Debugger / CDL, and Sprite Editor). Those three panels stay hidden on PlayStation. PlayStation uses the same shell for library, input, save states, live main-RAM reads, and per-game memory cards. See [docs/psx.md](docs/psx.md).
+NES, SNES, and Genesis share the dashboard shell (library, save states, TAS piano roll, Debugger / CDL, and Sprite Editor). Debugger / CDL and Sprite Editor stay hidden on PlayStation. PlayStation uses the same shell for library, input, save states, TAS piano roll, live main-RAM reads, and per-game memory cards. See [docs/psx.md](docs/psx.md).
 
 ---
 
