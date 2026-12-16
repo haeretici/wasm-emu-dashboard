@@ -62,8 +62,8 @@
             romAccept: '.cue,.bin,.img,.iso,.chd,.pbp,.exe,.ccd,.mds,.m3u',
             multiple: true,
             // No CDL buffer, and the CHR viewer does not read PSX VRAM.
-            // Memory cards are per game and live in the right column.
-            features: { tas: true, debugger: false, spriteEditor: false, memcards: true },
+            // Memory cards, disc patches, and plugins live in the right column.
+            features: { tas: true, debugger: false, spriteEditor: false, memcards: true, patches: true, plugins: true },
             // One PCSX ReARMed state is 0x440000 bytes. Keep the rotating pool
             // small (8 x 4.45 MB) and snapshot every 2 s at 60 fps.
             tasDefaults: { cacheInterval: 120, maxCacheEntries: 8 },
@@ -73,7 +73,11 @@
                 'js/shared/stretchPlayback.js',
                 'js/psx/apu.js',
                 'js/psx/ram.js',
+                'js/psx/trace.js',
                 'js/psx/memcards.js',
+                'js/psx/disc.js',
+                'js/psx/iso.js',
+                'js/psx/patch.js',
                 'js/psx/app.js'
             ]
         }
@@ -148,11 +152,17 @@
         });
 
         const features = config.features || {};
+        document.querySelectorAll('[data-feature]').forEach((element) => {
+            element.classList.toggle('d-none', !features[element.getAttribute('data-feature')]);
+        });
         const featurePanels = [
             ['tasPanel', !!features.tas],
             ['debuggerPanel', !!features.debugger],
             ['spritePanel', !!features.spriteEditor],
-            ['memcardPanel', !!features.memcards]
+            ['memcardPanel', !!features.memcards],
+            // PsxPatcher reveals this panel after probing the optional catalog.
+            ['patchPanel', false],
+            ['pluginsPanel', !!features.plugins]
         ];
         featurePanels.forEach(([id, visible]) => {
             const panel = document.getElementById(id);

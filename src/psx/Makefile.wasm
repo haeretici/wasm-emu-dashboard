@@ -6,21 +6,27 @@ CORE := pcsx_rearmed
 ARCHIVE := $(CORE)/pcsx_rearmed_libretro_emscripten.bc
 LIB := $(CORE)/pcsx_rearmed_libretro_emscripten.a
 TARGET := $(ROOT)/js/psx/core.js
+TRACE_CORE_SRCS := \
+	$(CORE)/libpcsxcore/psxinterpreter.c \
+	$(CORE)/libpcsxcore/psxdma.c \
+	$(CORE)/libpcsxcore/cdrom.c \
+	$(CORE)/libpcsxcore/mdec.c \
+	frontend/trace.h
 
 .PHONY: all clean
 
 all: $(TARGET)
 
-$(ARCHIVE):
+$(ARCHIVE): $(TRACE_CORE_SRCS)
 	$(MAKE) -C $(CORE) -f Makefile.libretro platform=emscripten -j8 \
 		CC="emcc" CXX="em++" AR="emar" RANLIB="emranlib"
 
 $(LIB): $(ARCHIVE)
 	cp -f $(ARCHIVE) $(LIB)
 
-$(TARGET): frontend/main.c bios/openbios.bin $(LIB)
+$(TARGET): frontend/main.c frontend/trace.c frontend/trace.h bios/openbios.bin $(LIB)
 	mkdir -p $(dir $(TARGET))
-	emcc frontend/main.c $(LIB) -o $(TARGET) \
+	emcc frontend/main.c frontend/trace.c $(LIB) -o $(TARGET) \
 		-I$(CORE)/libpcsxcore \
 		-I$(CORE)/include \
 		-I$(CORE)/deps/libretro-common/include \

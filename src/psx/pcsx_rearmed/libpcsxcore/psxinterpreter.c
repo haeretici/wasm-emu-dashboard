@@ -1,6 +1,8 @@
 /***************************************************************************
  *   Copyright (C) 2007 Ryan Schultz, PCSX-df Team, PCSX team              *
  *   Copyright (C) 2023 notaz                                              *
+ *   Modified 2026-12-15 for WASM Emu Dashboard:                           *
+ *   added opt-in execution, branch, and memory trace hooks.               *
  *                                                                         *
  *   This program is free software; you can redistribute it and/or modify  *
  *   it under the terms of the GNU General Public License as published by  *
@@ -30,6 +32,7 @@
 #include <stddef.h>
 #include <assert.h>
 #include "../include/compiler_features.h"
+#include "../../frontend/trace.h"
 
 // these may cause issues: because of poor timing we may step
 // on instructions that real hardware would never reach
@@ -98,6 +101,51 @@ static void dloadClear(psxRegisters *regs)
 	regs->dloadReg[0] = regs->dloadReg[1] = 0;
 	regs->dloadSel = 0;
 #endif
+}
+
+static inline u32 psxTraceRead8(psxRegisters *regs, u32 addr)
+{
+	u32 val = psxMemRead8(regs, addr);
+	if (unlikely(psx_trace_flags))
+		psx_trace_mem_read(regs, addr, 1, val);
+	return val;
+}
+
+static inline u32 psxTraceRead16(psxRegisters *regs, u32 addr)
+{
+	u32 val = psxMemRead16(regs, addr);
+	if (unlikely(psx_trace_flags))
+		psx_trace_mem_read(regs, addr, 2, val);
+	return val;
+}
+
+static inline u32 psxTraceRead32(psxRegisters *regs, u32 addr)
+{
+	u32 val = psxMemRead32(regs, addr);
+	if (unlikely(psx_trace_flags))
+		psx_trace_mem_read(regs, addr, 4, val);
+	return val;
+}
+
+static inline void psxTraceWrite8(psxRegisters *regs, u32 addr, u32 val)
+{
+	psxMemWrite8(regs, addr, val);
+	if (unlikely(psx_trace_flags))
+		psx_trace_mem_write(regs, addr, 1, val);
+}
+
+static inline void psxTraceWrite16(psxRegisters *regs, u32 addr, u32 val)
+{
+	psxMemWrite16(regs, addr, val);
+	if (unlikely(psx_trace_flags))
+		psx_trace_mem_write(regs, addr, 2, val);
+}
+
+static inline void psxTraceWrite32(psxRegisters *regs, u32 addr, u32 val)
+{
+	psxMemWrite32(regs, addr, val);
+	if (unlikely(psx_trace_flags))
+		psx_trace_mem_write(regs, addr, 4, val);
 }
 
 static void intException(psxRegisters *regs, u32 pc, u32 cause)
@@ -373,6 +421,8 @@ static void psxDoDelayBranch(psxRegisters *regs, u32 tar1, u32 code1) {
 	int taken, lim;
 
 	tar2 = psxBranchNoDelay(regs, tar1, code1, &taken);
+	if (unlikely(psx_trace_flags))
+		psx_trace_branch(regs, tar2, taken);
 	regs->pc = tar1;
 	if (!taken)
 		return;
@@ -386,6 +436,8 @@ static void psxDoDelayBranch(psxRegisters *regs, u32 tar1, u32 code1) {
 	for (lim = 0; lim < 8; lim++) {
 		code = regs->ptrs.intFetch(regs, regs->ptrs.memRLUT, tar1);
 		regs->code = code;
+		if (unlikely(psx_trace_flags))
+			psx_trace_exec(regs, tar1, code);
 		addCycle(regs);
 		if (likely(!isBranch(code))) {
 			dloadStep(regs);
@@ -394,6 +446,8 @@ static void psxDoDelayBranch(psxRegisters *regs, u32 tar1, u32 code1) {
 			return;
 		}
 		tar1 = psxBranchNoDelay(regs, tar2, code, &taken);
+		if (unlikely(psx_trace_flags))
+			psx_trace_branch(regs, tar1, taken);
 		regs->pc = tar2;
 		if (!taken)
 			return;
@@ -407,11 +461,15 @@ static void doBranch(psxRegisters *regs, u32 tar, enum R3000Abdt taken) {
 
 	regs->branchSeen = regs->branching = taken;
 	pc_final = taken == R3000A_BRANCH_TAKEN ? tar : regs->pc + 4;
+	if (unlikely(psx_trace_flags))
+		psx_trace_branch(regs, tar, taken == R3000A_BRANCH_TAKEN);
 
 	// fetch the delay slot
 	pc = regs->pc;
 	regs->pc = pc + 4;
 	regs->code = code = regs->ptrs.intFetch(regs, regs->ptrs.memRLUT, pc);
+	if (unlikely(psx_trace_flags))
+		psx_trace_exec(regs, pc, code);
 
 	addCycle(regs);
 
@@ -800,17 +858,17 @@ static inline int checkST(psxRegisters *regs, u32 addr, u32 m) {
 
 #define _oB_ (regs_->GPR.r[_Rs_] + _Imm_)
 
-OP(psxLB)  { doLoad(regs_, _Rt_,  (s8)psxMemRead8(regs_, _oB_)); }
-OP(psxLBU) { doLoad(regs_, _Rt_,      psxMemRead8(regs_, _oB_)); }
-OP(psxLH)  { doLoad(regs_, _Rt_, (s16)psxMemRead16(regs_, _oB_ & ~1)); }
-OP(psxLHU) { doLoad(regs_, _Rt_,      psxMemRead16(regs_, _oB_ & ~1)); }
-OP(psxLW)  { doLoad(regs_, _Rt_,      psxMemRead32(regs_, _oB_ & ~3)); }
+OP(psxLB)  { doLoad(regs_, _Rt_,  (s8)psxTraceRead8(regs_, _oB_)); }
+OP(psxLBU) { doLoad(regs_, _Rt_,      psxTraceRead8(regs_, _oB_)); }
+OP(psxLH)  { doLoad(regs_, _Rt_, (s16)psxTraceRead16(regs_, _oB_ & ~1)); }
+OP(psxLHU) { doLoad(regs_, _Rt_,      psxTraceRead16(regs_, _oB_ & ~1)); }
+OP(psxLW)  { doLoad(regs_, _Rt_,      psxTraceRead32(regs_, _oB_ & ~3)); }
 
-OP(psxLBe)  { if (checkLD(regs_, _oB_, 0)) doLoad(regs_, _Rt_,  (s8)psxMemRead8(regs_, _oB_)); }
-OP(psxLBUe) { if (checkLD(regs_, _oB_, 0)) doLoad(regs_, _Rt_,      psxMemRead8(regs_, _oB_)); }
-OP(psxLHe)  { if (checkLD(regs_, _oB_, 1)) doLoad(regs_, _Rt_, (s16)psxMemRead16(regs_, _oB_)); }
-OP(psxLHUe) { if (checkLD(regs_, _oB_, 1)) doLoad(regs_, _Rt_,      psxMemRead16(regs_, _oB_)); }
-OP(psxLWe)  { if (checkLD(regs_, _oB_, 3)) doLoad(regs_, _Rt_,      psxMemRead32(regs_, _oB_)); }
+OP(psxLBe)  { if (checkLD(regs_, _oB_, 0)) doLoad(regs_, _Rt_,  (s8)psxTraceRead8(regs_, _oB_)); }
+OP(psxLBUe) { if (checkLD(regs_, _oB_, 0)) doLoad(regs_, _Rt_,      psxTraceRead8(regs_, _oB_)); }
+OP(psxLHe)  { if (checkLD(regs_, _oB_, 1)) doLoad(regs_, _Rt_, (s16)psxTraceRead16(regs_, _oB_)); }
+OP(psxLHUe) { if (checkLD(regs_, _oB_, 1)) doLoad(regs_, _Rt_,      psxTraceRead16(regs_, _oB_)); }
+OP(psxLWe)  { if (checkLD(regs_, _oB_, 3)) doLoad(regs_, _Rt_,      psxTraceRead32(regs_, _oB_)); }
 
 static void doLWL(psxRegisters *regs, u32 rt, u32 addr) {
 	static const u32 LWL_MASK[4] = { 0xffffff, 0xffff, 0xff, 0 };
@@ -824,7 +882,7 @@ static void doLWL(psxRegisters *regs, u32 rt, u32 addr) {
 	if (regs->dloadReg[sel] == rt)
 		oldval = regs->dloadVal[sel];
 #endif
-	mem = psxMemRead32(regs, addr & ~3);
+	mem = psxTraceRead32(regs, addr & ~3);
 	val = (oldval & LWL_MASK[shift]) | (mem << LWL_SHIFT[shift]);
 	doLoad(regs, rt, val);
 
@@ -850,7 +908,7 @@ static void doLWR(psxRegisters *regs, u32 rt, u32 addr) {
 	if (regs->dloadReg[sel] == rt)
 		oldval = regs->dloadVal[sel];
 #endif
-	mem = psxMemRead32(regs, addr & ~3);
+	mem = psxTraceRead32(regs, addr & ~3);
 	val = (oldval & LWR_MASK[shift]) | (mem >> LWR_SHIFT[shift]);
 	doLoad(regs, rt, val);
 
@@ -870,23 +928,23 @@ OP(psxLWR) { doLWR(regs_, _Rt_, _oB_); }
 OP(psxLWLe) { if (checkLD(regs_, _oB_ & ~3, 0)) doLWL(regs_, _Rt_, _oB_); }
 OP(psxLWRe) { if (checkLD(regs_, _oB_     , 0)) doLWR(regs_, _Rt_, _oB_); }
 
-OP(psxSB) { psxMemWrite8 (regs_, _oB_, _rRt_); }
-OP(psxSH) { psxMemWrite16(regs_, _oB_, _rRt_); }
-OP(psxSW) { psxMemWrite32(regs_, _oB_, _rRt_); }
+OP(psxSB) { psxTraceWrite8 (regs_, _oB_, _rRt_); }
+OP(psxSH) { psxTraceWrite16(regs_, _oB_, _rRt_); }
+OP(psxSW) { psxTraceWrite32(regs_, _oB_, _rRt_); }
 
-OP(psxSBe) { if (checkST(regs_, _oB_, 0)) psxMemWrite8 (regs_, _oB_, _rRt_); }
-OP(psxSHe) { if (checkST(regs_, _oB_, 1)) psxMemWrite16(regs_, _oB_, _rRt_); }
-OP(psxSWe) { if (checkST(regs_, _oB_, 3)) psxMemWrite32(regs_, _oB_, _rRt_); }
+OP(psxSBe) { if (checkST(regs_, _oB_, 0)) psxTraceWrite8 (regs_, _oB_, _rRt_); }
+OP(psxSHe) { if (checkST(regs_, _oB_, 1)) psxTraceWrite16(regs_, _oB_, _rRt_); }
+OP(psxSWe) { if (checkST(regs_, _oB_, 3)) psxTraceWrite32(regs_, _oB_, _rRt_); }
 
 static void doSWL(psxRegisters *regs, u32 rt, u32 addr) {
 	u32 val = regs->GPR.r[rt];
 	switch (addr & 3) {
-		case 0: psxMemWrite8( regs, addr     , val >> 24); break;
-		case 1: psxMemWrite16(regs, addr & ~3, val >> 16); break;
+		case 0: psxTraceWrite8( regs, addr     , val >> 24); break;
+		case 1: psxTraceWrite16(regs, addr & ~3, val >> 16); break;
 		case 2: // revisit: should be a single 24bit write
-			psxMemWrite16(regs, addr & ~3, (val >> 8) & 0xffff);
-		        psxMemWrite8( regs, addr     , val >> 24); break;
-		case 3: psxMemWrite32(regs, addr & ~3, val);       break;
+			psxTraceWrite16(regs, addr & ~3, (val >> 8) & 0xffff);
+		        psxTraceWrite8( regs, addr     , val >> 24); break;
+		case 3: psxTraceWrite32(regs, addr & ~3, val);       break;
 	}
 	/*
 	Mem = 1234.  Reg = abcd
@@ -901,12 +959,12 @@ static void doSWL(psxRegisters *regs, u32 rt, u32 addr) {
 static void doSWR(psxRegisters *regs, u32 rt, u32 addr) {
 	u32 val = regs->GPR.r[rt];
 	switch (addr & 3) {
-		case 0: psxMemWrite32(regs, addr    , val); break;
+		case 0: psxTraceWrite32(regs, addr    , val); break;
 		case 1: // revisit: should be a single 24bit write
-		        psxMemWrite8 (regs, addr    , val & 0xff);
-		        psxMemWrite16(regs, addr + 1, (val >> 8) & 0xffff); break;
-		case 2: psxMemWrite16(regs, addr    , val & 0xffff); break;
-		case 3: psxMemWrite8 (regs, addr    , val & 0xff); break;
+		        psxTraceWrite8 (regs, addr    , val & 0xff);
+		        psxTraceWrite16(regs, addr + 1, (val >> 8) & 0xffff); break;
+		case 2: psxTraceWrite16(regs, addr    , val & 0xffff); break;
+		case 3: psxTraceWrite8 (regs, addr    , val & 0xff); break;
 	}
 
 	/*
@@ -1047,7 +1105,7 @@ OP(psxCOP2_stall) {
 }
 
 OP(gteLWC2) {
-	MTC2(&regs_->CP2, psxMemRead32(regs_, _oB_), _Rt_);
+	MTC2(&regs_->CP2, psxTraceRead32(regs_, _oB_), _Rt_);
 }
 
 OP(gteLWC2_stall) {
@@ -1058,11 +1116,11 @@ OP(gteLWC2_stall) {
 OP(gteLWC2e_stall) {
 	gteCheckStall(0);
 	if (checkLD(regs_, _oB_, 3))
-		MTC2(&regs_->CP2, psxMemRead32(regs_, _oB_), _Rt_);
+		MTC2(&regs_->CP2, psxTraceRead32(regs_, _oB_), _Rt_);
 }
 
 OP(gteSWC2) {
-	psxMemWrite32(regs_, _oB_, MFC2(&regs_->CP2, _Rt_));
+	psxTraceWrite32(regs_, _oB_, MFC2(&regs_->CP2, _Rt_));
 }
 
 OP(gteSWC2_stall) {
@@ -1173,6 +1231,8 @@ static inline void execI_(
 
 	regs->pc += 4;
 	regs->code = fetch(regs, memRLUT, pc);
+	if (unlikely(psx_trace_flags))
+		psx_trace_exec(regs, pc, regs->code);
 	psxBSC[regs->code >> 26](regs, regs->code);
 }
 
@@ -1190,6 +1250,8 @@ static inline void execIbp(
 
 	regs->pc += 4;
 	regs->code = fetch(regs, memRLUT, pc);
+	if (unlikely(psx_trace_flags))
+		psx_trace_exec(regs, pc, regs->code);
 	psxBSC[regs->code >> 26](regs, regs->code);
 }
 

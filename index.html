@@ -45,6 +45,7 @@
             <a class="menu-item window-opener text-decoration-none" data-widget-system="widgets/gamelibrary/" href="widgets/gamelibrary/?systemId=nes">Library</a>
             <a class="menu-item window-opener text-decoration-none" data-widget-system="widgets/gamepad/" href="widgets/gamepad/?systemId=nes">Gamepad</a>
             <a class="menu-item window-opener text-decoration-none" data-widget-system="widgets/cheats/" href="widgets/cheats/?systemId=nes">Cheats</a>
+            <a class="menu-item window-opener text-decoration-none" data-widget-system="widgets/plugins/" data-feature="plugins" href="widgets/plugins/?systemId=nes">Plugins</a>
 
             <!-- View Dropdown -->
             <div class="dropdown">
@@ -228,6 +229,42 @@
                 </div>
             </div>
 
+            <div class="panel-section d-none" id="patchPanel">
+                <div class="panel-section-header" data-panel-toggle="patchPanel">
+                    <div class="header-title">
+                        <i class="fa-solid fa-puzzle-piece"></i>
+                        <span>Disc Patches</span>
+                    </div>
+                    <div class="header-actions">
+                        <i class="fa-solid fa-chevron-down chevron"></i>
+                    </div>
+                </div>
+                <div class="panel-section-body">
+                    <div id="patchGameLabel" class="text-xxs text-muted mb-2">Load a game to manage disc patches</div>
+                    <div id="patchSummary" class="text-xxs text-muted mb-2">No patch catalog loaded.</div>
+                    <a class="btn btn-retro btn-retro-cyan w-100 mb-2 text-decoration-none window-opener" data-widget-system="widgets/patches/" href="widgets/patches/?systemId=nes">Manage Patches</a>
+                    <div class="text-xxs text-muted">Patches are applied to the disc copy in memory and the core is rebooted. Savestates and TAS checkpoints from before the patch are invalid; memory cards are kept.</div>
+                </div>
+            </div>
+
+            <div class="panel-section d-none" id="pluginsPanel">
+                <div class="panel-section-header" data-panel-toggle="pluginsPanel">
+                    <div class="header-title">
+                        <i class="fa-solid fa-plug"></i>
+                        <span>Plugins</span>
+                    </div>
+                    <div class="header-actions">
+                        <i class="fa-solid fa-chevron-down chevron"></i>
+                    </div>
+                </div>
+                <div class="panel-section-body">
+                    <div id="pluginsGameLabel" class="text-xxs text-muted mb-2">Load a game to manage plugins</div>
+                    <div id="pluginsSummary" class="text-xxs text-muted mb-2">No plugin catalog loaded.</div>
+                    <a class="btn btn-retro btn-retro-cyan w-100 mb-2 text-decoration-none window-opener" data-widget-system="widgets/plugins/" href="widgets/plugins/?systemId=nes">Manage Plugins</a>
+                    <div class="text-xxs text-muted">Plugins are per game. Enabled plugins reapply their saved state when the game boots.</div>
+                </div>
+            </div>
+
             <div class="panel-section" id="tasPanel">
                 <div class="panel-section-header" data-panel-toggle="tasPanel">
                     <div class="header-title">
@@ -384,6 +421,12 @@
         <div class="status-item">
             <span>System: <strong class="text-info" id="statusSystemId">NES</strong></span>
         </div>
+        <div class="status-item">
+            <a class="text-info text-decoration-none" href="https://github.com/haeretici/wasm-emu-dashboard" target="_blank" rel="noopener noreferrer" title="Corresponding source code and build instructions">Source</a>
+        </div>
+        <div class="status-item">
+            <a class="text-info text-decoration-none" href="NOTICE" title="License and third-party notices">Licenses</a>
+        </div>
     </footer>
 
 </div>
@@ -396,6 +439,7 @@
 <script src="js/globals.js"></script>
 <script src="js/utils.js"></script>
 <script src="js/cheats-engine.js"></script>
+<script src="js/plugins.js"></script>
 <script src="js/shared/EmuHardwareMap.js"></script>
 <script src="js/shared/systemButtons.js"></script>
 <script src="js/shared/input.js"></script>

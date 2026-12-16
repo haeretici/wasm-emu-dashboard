@@ -425,9 +425,11 @@ function runPsxInstructions(instructions) {
 }
 
 function applyActivePsxCheats() {
-    const groups = window.__psxCheatGroups;
-    if (!groups || groups.length === 0) return;
+    const manual = window.__psxCheatGroups || [];
+    const plugins = window.__pluginCheatGroups || [];
+    if (manual.length === 0 && plugins.length === 0) return;
     if (!window.PsxRam || typeof window.PsxRam.pointer !== 'function' || !window.PsxRam.pointer()) return;
+    const groups = manual.concat(plugins);
     for (let i = 0; i < groups.length; i++) runPsxInstructions(groups[i]);
 }
 
@@ -472,6 +474,34 @@ function applyPsxCheatList(gameModule, list) {
     }
 
     host.__psxCheatGroups = groups;
+    if (typeof host.applyActivePsxCheats === 'function') host.applyActivePsxCheats();
+    return { applied, failed, unsupported: false };
+}
+
+/**
+ * Feed plugin-generated GameShark lines to the PlayStation cheat pass.
+ * Groups stay separate from the manual list so toggling a plugin does not
+ * disable codes the user saved in the Cheats widget.
+ */
+function applyPluginCheatList(gameModule, codes) {
+    const host = cheatHostWindow(gameModule);
+    const groups = [];
+    let applied = 0;
+    let failed = 0;
+
+    for (const code of Array.isArray(codes) ? codes : []) {
+        const text = typeof code === 'string' ? code : (code && code.code);
+        if (!text || !String(text).trim()) continue;
+        const decoded = parseCheatCodeForSystem(text, 'psx');
+        if (!decoded) {
+            failed++;
+            continue;
+        }
+        groups.push(decoded.instructions);
+        applied++;
+    }
+
+    host.__pluginCheatGroups = groups;
     if (typeof host.applyActivePsxCheats === 'function') host.applyActivePsxCheats();
     return { applied, failed, unsupported: false };
 }
@@ -555,6 +585,7 @@ window.cheatFormatHint = cheatFormatHint;
 window.runPsxInstructions = runPsxInstructions;
 window.applyActivePsxCheats = applyActivePsxCheats;
 window.applyCheatListToModule = applyCheatListToModule;
+window.applyPluginCheatList = applyPluginCheatList;
 window.applyStoredCheatsForCurrentGame = applyStoredCheatsForCurrentGame;
 window.decodeNESGameGenieCode = decodeNESGameGenieCode;
 window.decodeSNESGameGenieCode = decodeSNESGameGenieCode;

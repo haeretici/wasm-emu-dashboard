@@ -1,9 +1,9 @@
 WASM Emu Dashboard
 Copyright (c) 2026 Thiago Campos Viana
 
-The original frontend code (user interface, HTML pages, JavaScript logic, CSS styles,
-and HTML templates) created specifically for WASM Emu Dashboard is licensed under the
-MIT License (see below).
+The original frontend and server-side code (user interface, HTML pages, JavaScript
+logic, CSS styles, PHP endpoints, and HTML templates) created specifically for
+WASM Emu Dashboard is licensed under the MIT License (see below).
 
 ================================================================================
 THIRD-PARTY COMPONENT LICENSES
@@ -41,10 +41,11 @@ strict NON-COMMERCIAL restrictions for SNES and Genesis/Mega Drive emulation:
      does not fall back to PCSX ReARMed's HLE BIOS.
 
 Please refer to the LICENSE/copyright files within each respective subdirectory
-under 'src/' for their full licensing terms.
+under 'src/' for their full licensing terms. See NOTICE for source access,
+interoperability-data provenance, trademark status, and donation terms.
 
 ================================================================================
-MIT LICENSE (Applied to WASM Emu Dashboard Frontend)
+MIT LICENSE (Applied to Original Frontend and Server-Side Code)
 ================================================================================
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

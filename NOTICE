@@ -1,0 +1,78 @@
+WASM Emu Dashboard
+License and Third-Party Notices
+
+ORIGINAL CODE
+
+Copyright (c) 2026 Thiago Campos Viana
+
+The original frontend and server-side code, including HTML, JavaScript, CSS,
+PHP endpoints, and templates, is licensed under the MIT License in LICENSE.
+Third-party software, names, and data are not relicensed under that license.
+
+SOURCE CODE AND DISTRIBUTED BINARIES
+
+Public source repository and build instructions:
+https://github.com/haeretici/wasm-emu-dashboard
+
+A distributed emulator binary must be rebuilt from, and accompanied by
+equivalent access to, its exact corresponding source tree. For PlayStation,
+that tree includes src/psx/, the local trace modifications, and the build
+scripts. Build the PlayStation core with:
+
+  ./bin/compile.sh psx
+
+THIRD-PARTY COMPONENTS
+
+PCSX ReARMed and the linked PlayStation browser host
+  License: GNU GPL v2
+  License text: src/psx/pcsx_rearmed/COPYING
+  Source and local modifications: src/psx/
+
+OpenBIOS
+  License: MIT
+  Copyright (c) 2019 PCSX-Redux authors
+  License text: src/psx/bios/LICENSE.MIT
+  Image provenance and hash: src/psx/bios/SOURCE.txt
+
+Agnes NES core
+  License: MIT
+  License text: src/nes/LICENSE
+
+Snes9x
+  License: Snes9x non-commercial license, plus licenses of bundled code
+  License text: src/snes9x/copyright
+  Personal and non-commercial licensing restrictions remain applicable.
+
+Genesis Plus GX and bundled dependencies
+  License: custom non-commercial license, plus licenses of bundled code
+  License text: src/md/LICENSE.txt
+  Non-commercial licensing restrictions remain applicable.
+
+Additional bundled dependencies retain their own copyright and license files
+in their respective source directories.
+
+WILD ARMS 2 INTEROPERABILITY DATA
+
+The Wild Arms 2 plugins use interoperability metadata such as memory
+addresses, numeric identifiers, flags, short names, and reverse-engineering
+symbols. Optional local research tables were derived from the developer's
+retail copy for interoperability and testing. Third-party names and game data
+are not licensed under the dashboard's MIT License.
+
+Private or local patch definitions are not part of the public source
+distribution. The source distribution does not include a retail game disc or
+a retail PlayStation BIOS.
+
+TRADEMARKS AND AFFILIATION
+
+WASM Emu Dashboard is an unofficial project. It is not affiliated with,
+endorsed by, or sponsored by the owners of Wild Arms, PlayStation, or any
+other game or platform names referenced for compatibility. Those names and
+trademarks belong to their respective owners.
+
+DONATIONS
+
+Donations are voluntary and are not required to use the dashboard. A donation
+does not grant commercial rights and does not override any third-party
+license, including the non-commercial restrictions of the SNES and
+Genesis/Mega Drive cores.

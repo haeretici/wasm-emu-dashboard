@@ -34,6 +34,13 @@ A web-based retro gaming suite running NES, SNES, Sega Genesis/Mega Drive, and P
   - **PlayStation:** GameShark lines such as `8011A692 0167` and `9011AEEC 0098967F`. Applied to main RAM each frame.
   - Enabled cheats are **re-applied automatically** when the same ROM is loaded again.
   - See [Cheats](#-cheats) for formats and Pro Action Replay notes.
+- **Disc Patches** (PlayStation):
+  - The **Disc Patches** panel lists manifests from `projects/<game>/patches/` and applies them to the loaded disc copy in the core MEMFS.
+  - **Check** verifies every old byte and hash without writing. **Apply & Reboot** rewrites the test image and calls `load_disc()` again.
+  - A grown file uses `patch.json` `mode: "relocate"`. If the optional patch directory is absent, the panel stays hidden; patches imported from a local folder remain available.
+  - Savestates and TAS frame-0 states from before the patch are invalid; memory cards are preserved.
+- **Plugins** (PlayStation):
+  - The **Plugins** panel lists per-game tools from `plugins/<system>/<game>/`; the first one, **Custom Encounter**, forces a Wild Arms 2 field fight by encounter group or custom species/counts and has optional battle-arena and battle-camera overrides with saved camera presets. Plugin settings and the panel layout are stored in IndexedDB.
 - **Advanced Emulation Tools**:
   - **Sprite Editor** panel (NES, SNES, Genesis) opens the CHR ROM and CHR State windows. PlayStation does not show this panel.
   - **Debugger / CDL** panel on the same three systems. Code/Data Logger export captures executed game paths.
@@ -178,6 +185,8 @@ Compile the source code of the emulators into WebAssembly binary files:
 ./bin/compile.sh psx
 ```
 
+For a distributed PlayStation build, rebuild from the exact source tree being published and distribute equivalent access to that same tree, including the local trace modifications and build scripts. Keep the generated `core.js`, `core.wasm`, and `core.data` on the same revision as their corresponding source.
+
 ### 3. Run Dev Server
 Serve the static dashboard with any static file server (examples):
 
@@ -207,8 +216,11 @@ node build-styles.mjs
 
 This project is published under a **split licensing model**:
 
-- **Frontend / Original Logic**: Licensed under the **MIT License**. See the [LICENSE](LICENSE) file for details.
-- **Emulator Cores (`src/`)**: Belong to their respective owners. Note that the **SNES (Snes9x)** and **Genesis (Genesis Plus GX)** cores are subject to strict **non-commercial, personal use only** licenses.
+- **Original frontend and server-side code**: HTML, JavaScript, CSS, PHP endpoints, and templates are licensed under the **MIT License**. See [LICENSE](LICENSE).
+- **Emulator cores (`src/`)**: Belong to their respective owners. The PlayStation core and linked browser host use GPL v2; OpenBIOS uses MIT. The **SNES (Snes9x)** and **Genesis (Genesis Plus GX)** cores retain their **non-commercial, personal-use restrictions**.
+- **Source and notices**: The **Source** link in the application opens the corresponding public source repository. See [NOTICE](NOTICE) for component licenses, interoperability-data provenance, trademark status, and donation terms. Voluntary donations do not grant commercial rights or override third-party licenses.
+
+This is an unofficial project, without affiliation or endorsement from the owners of the referenced game and platform names.
 
 ---
 

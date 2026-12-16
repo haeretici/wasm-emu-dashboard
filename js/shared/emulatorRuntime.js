@@ -246,6 +246,10 @@ const EmulatorRuntime = {
             applyStoredCheatsForCurrentGame();
         }
 
+        if (typeof window.applyStoredPluginsForCurrentGame === 'function') {
+            void window.applyStoredPluginsForCurrentGame();
+        }
+
         this.startFrameLoop();
         if (typeof window.syncEmulationClock === 'function') {
             window.syncEmulationClock();

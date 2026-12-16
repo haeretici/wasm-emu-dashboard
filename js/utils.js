@@ -294,8 +294,10 @@ function setupRomFileDropZone(element, onDropFiles, options = {}) {
 
 // All object stores used across emulator pages and widgets.
 // v6 adds `memcards` (per-game PlayStation slot images).
-const IDB_STORES = ['savestates', 'pictures', 'games', 'gamepad_config', 'cheats_config', 'memcards'];
-const IDB_VERSION = 6;
+// v7 adds `patches_config` (per-game enabled disc patches and local imports).
+// v8 adds `plugins_config` (per-game plugins and saved panel layout).
+const IDB_STORES = ['savestates', 'pictures', 'games', 'gamepad_config', 'cheats_config', 'memcards', 'patches_config', 'plugins_config'];
+const IDB_VERSION = 8;
 
 // Promise wrapper for initializing/opening IndexedDB
 function openDB(systemId) {

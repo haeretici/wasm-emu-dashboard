@@ -1,6 +1,8 @@
 /***************************************************************************
  *   Copyright (C) 2010 Gabriele Gorla                                     *
  *   Copyright (C) 2007 Ryan Schultz, PCSX-df Team, PCSX team              *
+ *   Modified 2026-12-15 for WASM Emu Dashboard:                           *
+ *   added an opt-in MDEC DMA write trace hook.                            *
  *                                                                         *
  *   This program is free software; you can redistribute it and/or modify  *
  *   it under the terms of the GNU General Public License as published by  *
@@ -19,6 +21,7 @@
  ***************************************************************************/
 
 #include "mdec.h"
+#include "../../frontend/trace.h"
 
 /* memory speed is 1 byte per MDEC_BIAS psx clock
  * That mean (PSXCLK / MDEC_BIAS) B/s
@@ -654,6 +657,8 @@ void psxDma1(u32 adr, u32 bcr, u32 chcr) {
 	}
 	if (size < 0)
 		log_unhandled("mdec: bork\n");
+	if (psx_trace_flags)
+		psx_trace_dma_write(adr, words * 4);
 	
 	/* define the power of mdec */
 	set_event(PSXINT_MDECOUTDMA, words * MDEC_BIAS + MDEC_DELAY);

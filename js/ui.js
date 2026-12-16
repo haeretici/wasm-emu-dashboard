@@ -2,6 +2,60 @@ let isCanvasFullscreen = false;
 let fullscreenResizeHandler = null;
 let fullscreenKeydownHandler = null;
 
+const PANEL_LAYOUT_STORE = 'plugins_config';
+let panelLayoutReady = false;
+
+function panelSystemId() {
+    return getPageSystemId()
+        || (typeof GlobalConfiguration !== 'undefined' ? GlobalConfiguration.systemId : null)
+        || 'nes';
+}
+
+function panelLayoutKey() {
+    return `panel_state_${panelSystemId()}`;
+}
+
+function collectPanelLayout() {
+    const layout = {};
+    document.querySelectorAll('.panel-section[id]').forEach((panel) => {
+        layout[panel.id] = panel.classList.contains('is-collapsed');
+    });
+    return layout;
+}
+
+function applyPanelLayout(layout) {
+    if (!layout || typeof layout !== 'object') return;
+    document.querySelectorAll('.panel-section[id]').forEach((panel) => {
+        if (Object.prototype.hasOwnProperty.call(layout, panel.id)) {
+            panel.classList.toggle('is-collapsed', !!layout[panel.id]);
+        }
+    });
+}
+
+async function restorePanelLayout() {
+    if (typeof idbGet !== 'function') return;
+    try {
+        const layout = await idbGet(panelLayoutKey(), PANEL_LAYOUT_STORE, panelSystemId());
+        applyPanelLayout(layout);
+    } catch (error) {
+        console.warn('Could not restore the panel layout:', error.message);
+    }
+}
+
+function savePanelLayout() {
+    if (!panelLayoutReady || typeof idbSet !== 'function') return;
+    void idbSet(panelLayoutKey(), collectPanelLayout(), PANEL_LAYOUT_STORE, panelSystemId());
+}
+
+function setupPanelLayoutPersistence() {
+    document.querySelectorAll('[data-panel-toggle]').forEach((header) => {
+        header.addEventListener('click', savePanelLayout);
+    });
+    void restorePanelLayout().finally(() => {
+        panelLayoutReady = true;
+    });
+}
+
 function getGameCanvas() {
     return document.getElementById('gameCanvas');
 }
@@ -147,6 +201,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     });
+    setupPanelLayoutPersistence();
 
     // Setup ResizeObserver to watch the canvas container size changes
     const container = document.querySelector('.canvas-container');

@@ -1,5 +1,7 @@
 /***************************************************************************
  *   Copyright (C) 2007 Ryan Schultz, PCSX-df Team, PCSX team              *
+ *   Modified 2026-12-15 for WASM Emu Dashboard:                           *
+ *   added an opt-in CD-ROM DMA write trace hook.                          *
  *                                                                         *
  *   This program is free software; you can redistribute it and/or modify  *
  *   it under the terms of the GNU General Public License as published by  *
@@ -31,6 +33,7 @@
 #include "psxdma.h"
 #include "psxevents.h"
 #include "arm_features.h"
+#include "../../frontend/trace.h"
 
 /* logging */
 #if 0
@@ -1700,6 +1703,8 @@ void psxDma3(u32 madr, u32 bcr, u32 chcr) {
 				CDR_LOG_I("cdrom: dma3 %d/%d\n", size, cdsize);
 				memset(ptr + size, cdr.Transfer[0x920], cdsize - size);
 			}
+			if (psx_trace_flags)
+				psx_trace_dma_write(madr, cdsize);
 			psxCpu->Clear(madr, cdsize / 4);
 
 			cycles = (cdsize / 4) * 24;

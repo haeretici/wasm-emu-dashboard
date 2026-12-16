@@ -11,6 +11,7 @@ src/psx/pcsx_rearmed/*.a
 src/psx/pcsx_rearmed/include/revision.h
 build/
 tmp/
+/plugins/psx/
 
 # ROMs, cue sheets, and the generated catalog stay out of the repo.
 # games/library.php and any other PHP endpoint stay tracked.

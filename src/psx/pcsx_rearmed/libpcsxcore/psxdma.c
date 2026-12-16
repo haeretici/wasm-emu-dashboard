@@ -1,5 +1,7 @@
 /***************************************************************************
  *   Copyright (C) 2007 Ryan Schultz, PCSX-df Team, PCSX team              *
+ *   Modified 2026-12-15 for WASM Emu Dashboard:                           *
+ *   added opt-in DMA write trace hooks.                                   *
  *                                                                         *
  *   This program is free software; you can redistribute it and/or modify  *
  *   it under the terms of the GNU General Public License as published by  *
@@ -23,6 +25,7 @@
 
 #include "psxdma.h"
 #include "gpu.h"
+#include "../../frontend/trace.h"
 
 #ifndef min
 #define min(a, b) ((b) < (a) ? (b) : (a))
@@ -75,6 +78,8 @@ void psxDma4(u32 madr, u32 bcr, u32 chcr) { // SPU
 			if (ptr == INVALID_PTR)
 				break;
 			SPU_readDMAMem(ptr, words_copy * 2, psxRegs.cycle);
+			if (psx_trace_flags)
+				psx_trace_dma_write(madr, words_copy * 4);
 			psxCpu->Clear(madr, words_copy);
 
 			HW_DMA4_MADR = SWAPu32(madr + words_copy * 4);
@@ -156,6 +161,8 @@ void psxDma2(u32 madr, u32 bcr, u32 chcr) { // GPU
 				words_copy = words_max;
 			}
 			GPU_readDataMem(ptr, words_copy);
+			if (psx_trace_flags)
+				psx_trace_dma_write(madr, words_copy * 4);
 			psxCpu->Clear(madr, words_copy);
 
 			HW_DMA2_MADR = SWAPu32(madr + words_copy * 4);
@@ -259,11 +266,13 @@ void psxAbortDma2() {
 void psxDma6(u32 madr, u32 bcr, u32 chcr) {
 	u32 words, words_max;
 	u32 *mem;
+	u32 start_madr;
 
 	PSXDMA_LOG("*** DMA6 OT *** %x addr = %x size = %x\n", chcr, madr, bcr);
 
 	if (chcr == 0x11000002) {
 		madr &= ~3;
+		start_madr = madr;
 		mem = getDmaRam(madr, &words_max);
 		if (mem == INVALID_PTR) {
 			log_unhandled("bad6 dma madr %x\n", madr);
@@ -280,6 +289,13 @@ void psxDma6(u32 madr, u32 bcr, u32 chcr) {
 			madr -= 4;
 		}
 		*++mem = SWAP32(0xffffff);
+		if (psx_trace_flags) {
+			u32 low = (u32)((u8 *)mem - (u8 *)psxRegs.ptrs.psxM);
+			if (low < start_madr)
+				psx_trace_dma_write(low, start_madr - low + 4);
+			else
+				psx_trace_dma_write(low, 4);
+		}
 
 		// halted
 		psxRegs.cycle += words;

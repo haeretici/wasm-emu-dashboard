@@ -16,6 +16,7 @@
 #include "libretro.h"
 #include "psxcommon.h"
 #include "sio.h"
+#include "trace.h"
 
 #define FB_MAX_W 1024
 #define FB_MAX_H 512
@@ -357,6 +358,7 @@ void run_frame(void)
 {
     if (!game_loaded)
         return;
+    psx_trace_on_frame();
     retro_run();
 }
 
